@@ -232,12 +232,15 @@ export function TitlesPanel() {
       </div>
       )}
       <ShowAll shown={page.shown.length} total={page.total} onShowAll={page.showAll} pager={page.pager} />
+      {/* With the rows it explains: drawn first, it stood under the empty table and was pushed off the screen. */}
+      {titles && (
       <Text size="xs" c="dimmed" mt="xs">
         Each spread is on one scale, printed in the header, so equal widths are equal dollars on every row:
         the line runs from the lowest to the highest pay, the box is the middle 50%, and the tick the median.
         A spread that runs past the scale is cut at the edge, and marked with an arrow where its box does. Hover for the exact
         five-number summary.
       </Text>
+      )}
     </>
   );
 }

@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react';
 import {
   Stack, Card, Text, Select, Group, Badge, Button, TextInput, Textarea, NumberInput, Switch, Radio,
-  SegmentedControl, Checkbox, Progress, ActionIcon, Tooltip, Box, Menu, List, Accordion, VisuallyHidden,
+  SegmentedControl, Checkbox, Progress, ActionIcon, Tooltip, Box, Menu, List, Accordion, VisuallyHidden, Skeleton,
 } from '@mantine/core';
 import { useClipboard } from '@mantine/hooks';
 import { IconX, IconPlus, IconCopy, IconCheck, IconRefresh, IconAlertTriangle, IconInfoCircle, IconChevronRight } from '@tabler/icons-react';
@@ -25,7 +25,7 @@ const SectionLabel = ({ children }: { children: ReactNode }) => <Eyebrow>{childr
 export function ReportSetup({
   config, onChange, comparators, subjectKey, onSubject, subjectNote, matchName, fromSet, basePay, matches, onAddPeople, onRemovePerson,
   asks, askValue, ladder, questions, caseStrength, strengthHints, talkingPoints, overAsk, overAskAnchor, cohortP75, recommended, readout, onReset, onHover,
-  supervisoryCase, onAddSupervisee, onRemoveSupervisee, evidenceChecklist, performanceGuide,
+  supervisoryCase, onAddSupervisee, onRemoveSupervisee, evidenceChecklist, performanceGuide, held,
 }: {
   config: ReportConfig;
   onChange: (next: ReportConfig) => void;
@@ -82,6 +82,10 @@ export function ReportSetup({
     exemplary: readonly [number, number]; meets: readonly [number, number];
     exemplaryAmt: number; meetsAmt: number;
   } | null;
+  /** The case's first answers are still on their way: the steps from the ask down wait whole, behind one
+   *  placeholder. Drawn at once, the ask's choices came in twice as the queries landed, and each time pushed the
+   *  headline and the steps under it down the pane (a layout shift of 0.03). */
+  held?: boolean;
 }) {
   const set = (patch: Partial<ReportConfig>) => onChange({ ...config, ...patch });
   const setFactor = (key: FactorKey, patch: Partial<ReportConfig['factors'][FactorKey]>) =>
@@ -131,6 +135,7 @@ export function ReportSetup({
         {subjectNote && <Text size="xs" c="dimmed" mt={6} className="subject-note">{subjectNote}</Text>}
       </Card>
       </Accordion.Panel></Accordion.Item>
+      {held ? <Skeleton height={640} radius="md" mt="md" className="setup-held" /> : (<>
       <Accordion.Item value="ask"><Accordion.Control>{step(2, 'Ask', askValue != null)}</Accordion.Control><Accordion.Panel>
 
       {/* What to ask for: one choice, second, as a case is argued: whose pay, then what to ask, then with whom and
@@ -654,11 +659,12 @@ export function ReportSetup({
         </Group>
       </Card>
       </Accordion.Panel></Accordion.Item>
+      </>)}
       </Accordion>
 
       {/* Sticky recommendation readout — the long setup pane means a factor toggle near the top moves the
           number well off-screen; this pins the current figure so every edit shows its effect at a glance. */}
-      {readout && recommended != null && basePay != null && (
+      {!held && readout && recommended != null && basePay != null && (
         <Box
           style={{
             position: 'sticky', bottom: 0, zIndex: Z.local,

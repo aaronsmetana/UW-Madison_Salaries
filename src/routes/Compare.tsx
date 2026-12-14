@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Stack, Title, Text, Card, Table, Loader, Group, Pill, Button, ThemeIcon } from '@mantine/core';
 import { IconArrowsDiff } from '@tabler/icons-react';
@@ -125,9 +125,11 @@ export default function Compare() {
   // Shareable comparisons: a `?sel=` link hydrates the tray on first load (replacing whatever's
   // there — the recipient should see exactly what was shared), then every tray change keeps `?sel=`
   // in sync so the page's existing "Copy link" button (ControlBar) always captures the current set.
+  // Before the first paint (a layout effect): after it, the page was drawn empty and then grew the set's bar and
+  // its people above everything under them (a layout shift of 0.015).
   const [searchParams, setSearchParams] = useSearchParams();
   const hydratedFromUrl = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (hydratedFromUrl.current) return;
     hydratedFromUrl.current = true;
     const decoded = readSel(searchParams);

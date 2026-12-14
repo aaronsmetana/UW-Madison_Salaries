@@ -374,7 +374,9 @@ export default function Explore() {
       </Tabs>
 
       {summary && (
-        <Text size="xs" c="dimmed" ta="right">
+        // Drawn once the tab under it has filled (`after-load`): drawn at once, it stood under the empty table and
+        // was pushed off the screen as the rows came.
+        <Text size="xs" c="dimmed" ta="right" className="after-load">
           {/* The snapshots it spans are in the footer on every page; this line keeps what is this page's. */}
           {num(summary.total_rows)} rows{' · '}<Anchor component={Link} to="/data" inherit>data health →</Anchor>
         </Text>

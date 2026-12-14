@@ -219,7 +219,7 @@ export default function Reports() {
   // exist in the record ('Exempt' / 'Non-exempt' / 'Non-Exempt'), so match case-insensitively; a null
   // status falls back to the conservative 5% floor (under-claims rather than over-claims).
   const exempt = subj?.flsa_status == null ? null : !/^non/i.test(subj.flsa_status);
-  const { data: grades } = useGrades();
+  const { data: grades, isLoading: gradesLoading } = useGrades();
   // The grade's range, or its minimum where HR publishes only that (lib/bands).
   const band = useMemo(() => (subj ? bandFor(grades, subj.grade_number, subj.grade_basis, subj.band_comp) : null), [subj, grades]);
 
@@ -1027,6 +1027,10 @@ export default function Reports() {
   }
 
   const loading = cmpReady && (!subjRows || !caseRows || (!!jobCode && !peerListRows));
+  // The setup's steps from the ask down wait for the case's first answers, its grade's people and ranges with the
+  // rest (ReportSetup `held`); once drawn they stay, whatever the reader changes after.
+  const [setupShown, setSetupShown] = useState(false);
+  if (!setupShown && cmpReady && !loading && !(grade != null && !gradeListRows) && !gradesLoading) setSetupShown(true);
 
   // Over-ask credibility guard: warn (private, setup-pane only) when the recommended figure exceeds
   // this cohort's 75th percentile — an ask that high risks reading as unanchored to the comparators shown.
@@ -1074,6 +1078,7 @@ export default function Reports() {
         onRemoveSupervisee={(key) => setConfig({ ...config, supervisees: config.supervisees.filter((k) => k !== key) })}
         evidenceChecklist={evidenceChecklist}
         performanceGuide={performanceGuide}
+        held={cmpReady && !setupShown}
       />
     </Box>
   );

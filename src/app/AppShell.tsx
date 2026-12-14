@@ -35,10 +35,10 @@ function LogoMark() {
 
 /**
  * Whether the page at `path` has finished its first loads: no query in flight for 300ms since it opened. Until
- * then the footer is laid out but not drawn. While a page is still short, the footer would stand at the bottom
- * of the window and then be pushed down by every figure and chart arriving above it, a jump the reader sees
- * (and the layout-shift guard counts: it took the landing page over 0.1). Once shown for a page it stays,
- * whatever loads later.
+ * then the footer, and any line a page closes on (`after-load`, app.css), is laid out but not drawn. While a page
+ * is still short, the footer would stand at the bottom of the window and then be pushed down by every figure and
+ * chart arriving above it, a jump the reader sees (and the layout-shift guard counts: it took the landing page
+ * over 0.1). Once shown for a page it stays, whatever loads later.
  */
 function useSettled(path: string) {
   const fetching = useIsFetching();
@@ -252,6 +252,7 @@ export function AppShellLayout() {
             // adding a tab stop of its own.
             tabIndex={-1}
             className="app-main"
+            data-waiting={!settled || undefined}
           >
             <div className="app-page">
               <OfflineBanner />
@@ -268,7 +269,7 @@ export function AppShellLayout() {
             {/* The page's last thing, on every page and at every width. It was a fixed 40px band over the
                 bottom of every desktop window, which covered whatever scrolled under it and had to drop
                 words to stay one line; at the end of the page it has two lines and covers nothing. */}
-            <footer className="app-footer" data-waiting={!settled || undefined}><Footer /></footer>
+            <footer className="app-footer"><Footer /></footer>
           </AppShell.Main>
         </AppShell>
 

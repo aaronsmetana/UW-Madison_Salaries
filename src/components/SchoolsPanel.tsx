@@ -355,7 +355,8 @@ export function SchoolsPanel() {
       </ScrollArea.Autosize>
       </div>
       <ShowAll shown={page.shown.length} total={page.total} onShowAll={page.showAll} pager={page.pager} />
-      {periodFrom && (
+      {/* With the rows it explains: drawn first, it stood under the empty table and was pushed off the screen. */}
+      {periodFrom && schools && (
         <Text size="xs" c="dimmed" mt="xs" className="schools-change-note">
           Δ: since {periodFrom.label}, the page&apos;s period; the median like for like across a change in how pay is
           reported. &ldquo;New&rdquo; is a division {periodFrom.label} did not have under this name.

@@ -328,8 +328,9 @@ export default function Raises() {
             )}
           </Group>
           </Collapse>
-          {/* Each category's usual raise as a small table (R2): it was one sentence of five. */}
-          {usual && (
+          {/* Each category's usual raise as a small table (R2): it was one sentence of five. Drawn with the results it
+              sets (`resultsIn`): drawn first, it grew the card and pushed "Finding who got more…" 164px down. */}
+          {usual && resultsIn && (
             <Box className="raise-usual-line">
               <Text size="sm" fw={600} mb={4}>Usual raise, {fromLabel} → {toLabel}</Text>
               <Table withRowBorders={false} verticalSpacing={2} horizontalSpacing="sm" maw={560} className="raise-usual-table">

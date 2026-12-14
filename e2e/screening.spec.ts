@@ -22,7 +22,10 @@ test('screening a school renders ranked rows and drafts a report', async ({ page
 
   await rows.first().getByRole('button', { name: 'Draft report' }).click();
   await expect(page).toHaveURL(/\/raise-case\?type=comparison/);
-  await expect(page.locator('#report-sec-notes').or(page.getByText('at or above'))).toBeVisible({ timeout: 60_000 });
+  // The brief is drawn: its notes, which every brief closes on. It also took any "at or above", which matched the
+  // setup's strength hint for a moment before the case's people were in (and said so wrongly); with the setup now
+  // drawn whole it never shows, and the brief's own two and its notes come at once.
+  await expect(page.locator('#report-sec-notes')).toBeVisible({ timeout: 60_000 });
   // The brief's "Prepared for" header must name the person we drafted.
   await expect(page.getByText(`Prepared for ${draftedName}`)).toBeVisible({ timeout: 10_000 });
   // The case is theirs; the compare set is left as it was.

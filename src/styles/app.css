@@ -602,8 +602,10 @@ body {
 }
 /* While the compare set floats over the page's bottom (SelectionTray), the footer runs on under it, so the
    last line of the page is never behind it. */
-/* Laid out, not drawn, until the page's first loads have settled (AppShell `useSettled`). */
-.app-footer[data-waiting] { visibility: hidden; }
+/* Laid out, not drawn, until the page's first loads have settled (AppShell `useSettled`): the footer, and a line
+   a page closes on under figures that fill in above it (`after-load`), such as Divisions' row count. */
+.app-main[data-waiting] .app-footer,
+.app-main[data-waiting] .after-load { visibility: hidden; }
 html[data-tray] .app-footer { padding-bottom: calc(var(--mantine-spacing-md) + var(--tray-room, 88px)); }
 
 /* The row over every page (PageTop): the trail at left, the release at right; on a phone the release wraps

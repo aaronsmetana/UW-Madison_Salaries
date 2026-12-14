@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Stack, Card, Text, Group, SimpleGrid, Table, Alert, Anchor, Button, Badge, Collapse, Chip, Tooltip as MTooltip } from '@mantine/core';
+import { Stack, Card, Text, Group, SimpleGrid, Table, Alert, Anchor, Button, Badge, Collapse, Chip, Skeleton, Tooltip as MTooltip } from '@mantine/core';
 import { SegmentedToggle } from './SegmentedToggle';
 import { legacyTitle, fmtChange } from '../lib/format';
 import { IconInfoCircle } from '@tabler/icons-react';
@@ -39,7 +39,7 @@ const FLAG_SQL = `((a.apt IS NOT NULL AND b.apt IS NOT NULL AND a.apt <> b.apt) 
 const fullTitle = (t: string | null) => (t ? legacyTitle(t) : '—');
 interface SummaryRow { stayers: number; joiners: number; leavers: number; title_changes: number; median_raise: number | null; n_continuing: number }
 
-function Stat({ label, value, exact, sub }: { label: string; value: string; exact?: string; sub?: string }) {
+function Stat({ label, value, exact, sub }: { label: string; value: string; exact?: string; sub?: ReactNode }) {
   return <StatCard size="sm" label={label} sub={sub} value={exact ? <span title={exact} aria-label={exact}>{value}</span> : value} />;
 }
 
@@ -424,7 +424,10 @@ export function ChangesPanel() {
 
       {/* One sentence, then the figures (G22): the page opened with about 120 words and two callouts before
           its first number. How each figure was counted closes the section, folded. */}
-      {s && live && (
+      {/* The summary stands at its loaded shape from the first paint: the sentence and the link need no figures, and
+          the lines that do keep their room while they come. The sentence arriving with the figures pushed them,
+          and the notes under them, down the page (a layout shift of 0.025). */}
+      {live && (
         <Text size="sm" className="changes-lead changes-section" id="changes-summary">
           Between <b>{fromLabel}</b> and <b>{toLabel}</b>{scopeText}:
         </Text>
@@ -436,9 +439,11 @@ export function ChangesPanel() {
         <Stat label="Departures" value={num(s?.leavers)} />
         <Stat label="Title changes" value={num(s?.title_changes)} />
         <Stat label="Median raise" value={s?.median_raise == null ? '—' : pct(s.median_raise)}
-          sub={s?.n_continuing ? `${num(s.n_continuing)} counted${raisedPct != null ? ` · ${pct(raisedPct)} got one` : ''}` : undefined} />
+          sub={s?.n_continuing ? `${num(s.n_continuing)} counted${raisedPct != null ? ` · ${pct(raisedPct)} got one` : ''}` : live && !s ? '\u00a0' : undefined} />
       </StatRow>
 
+      {/* The across-the-board step's line, held while the two answers it needs come (a line of `sm` text, 22px). */}
+      {live && (!s || !modeRows) && <Skeleton height={14} width={560} maw="100%" radius="sm" my={4} />}
       {s && live && commonRaise && (
         <Text size="sm" className="changes-step-note" data-common-raise={commonRaise.k} data-common-share={(commonRaise.c / commonRaise.n).toFixed(4)}>
           <b>An across-the-board step:</b> {pct(commonRaise.c / commonRaise.n, 0)} of the {num(commonRaise.n)} who kept the same title and
@@ -447,7 +452,7 @@ export function ChangesPanel() {
       )}
 
       {/* The same pair and unit on the Raises page, where the Pre-TTC twin is never an end. */}
-      {s && live && !fromId?.endsWith('-pre') && !toId?.endsWith('-pre') && (
+      {live && !fromId?.endsWith('-pre') && !toId?.endsWith('-pre') && (
         <Anchor component={Link} size="sm" className="changes-raises-link"
           to={`/raises?${new URLSearchParams({
             from: fromId ?? '', to: toId ?? '',
