@@ -91,6 +91,9 @@ for (const [name, route, ready, svg] of [
     await expect(page.locator(ready).locator('visible=true').first()).toBeVisible({ timeout: 60_000 });
     // Charts draw after their queries; the sweep needs their labels in.
     if (svg) await expect(page.locator('svg text').locator('visible=true').first()).toBeVisible({ timeout: 60_000 });
+    // A raise case's steps from the ask down wait for its people (ReportSetup `held`): on CI's runner the sweep
+    // began while they were still one placeholder, and measured 25 texts.
+    await expect(page.locator('.setup-held')).toHaveCount(0, { timeout: 60_000 });
     await page.waitForTimeout(1_500);
     const all = await sizes(page);
     expect(all.length, `${name}: no text to measure`).toBeGreaterThan(50);

@@ -1083,8 +1083,10 @@ export default function Reports() {
     </Box>
   );
 
+  // Its own class while it loads: `report-brief` is the drawn brief, and specs that waited for it were let in by
+  // the placeholder, measuring a case still loading.
   const briefPane = loading
-    ? <Card withBorder padding="xl" className="report-brief"><Skeleton h={40} mb="lg" /><Skeleton h={120} mb="lg" /><Skeleton h={80} mb="lg" /><Skeleton h={160} /></Card>
+    ? <Card withBorder padding="xl" className="report-brief-loading"><Skeleton h={40} mb="lg" /><Skeleton h={120} mb="lg" /><Skeleton h={80} mb="lg" /><Skeleton h={160} /></Card>
     : (
       config.format === 'onepage' ? <OnePageBrief model={model} /> : (
         <ReportBrief model={model} hovered={hovered} onHover={setHovered}
