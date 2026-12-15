@@ -261,3 +261,23 @@ test('under Reduce Motion the sheet is simply there, never part-way in', async (
     await ctx.close();
   }
 });
+
+test('on a phone the bar\'s buttons — the menu, search and the theme — are 44px to a finger, their areas apart', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  // A page with no data to wait for, and every one of the three (Home has no search button: its box is the page).
+  await page.goto('./this-route-does-not-exist');
+  await expect(page.getByRole('button', { name: 'Search people, titles and divisions' })).toBeVisible({ timeout: 30_000 });
+  expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), 'not a touch screen, so this proves nothing').toBe(true);
+  const areas = await page.locator('.app-bar').evaluate((bar) => [...bar.querySelectorAll<HTMLElement>('.mantine-Burger-root, .app-bar-tools .mantine-ActionIcon-root')].map((el) => {
+    const b = el.getBoundingClientRect(), a = getComputedStyle(el, '::after');
+    const drawn = a.content !== 'none';
+    const w = Math.max(b.width, drawn ? parseFloat(a.width) || 0 : 0), h = Math.max(b.height, drawn ? parseFloat(a.height) || 0 : 0);
+    return { name: el.getAttribute('aria-label') ?? '', left: b.left + b.width / 2 - w / 2, right: b.left + b.width / 2 + w / 2, w, h };
+  }));
+  expect(areas.map((t) => t.name).length, areas.map((t) => t.name).join(', ')).toBe(3);
+  for (const t of areas) expect(Math.min(t.w, t.h), `${t.name} is under 44px to the touch`).toBeGreaterThanOrEqual(43.5);
+  const byX = [...areas].sort((x, y) => x.left - y.left);
+  for (let i = 1; i < byX.length; i++) expect(byX[i].left, `${byX[i].name} overlaps ${byX[i - 1].name}`).toBeGreaterThanOrEqual(byX[i - 1].right - 0.5);
+  await ctx.close();
+});

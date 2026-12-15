@@ -23,3 +23,13 @@ test('Reports describes the one thing it builds, a raise case', async ({ page })
   expect(text).toContain('raise case');
   expect(text, 'it describes a report it no longer makes').not.toContain('one person\'s pay');
 });
+
+test('on a phone a description is body size, so the page starts in the first screen', async ({ page }) => {
+  for (const [width, size] of [[375, '15px'], [1280, '18px']] as const) {
+    await page.setViewportSize({ width, height: 812 });
+    await page.goto('./divisions');
+    const desc = page.locator('.page-description').first();
+    await expect(desc).toBeVisible({ timeout: 60_000 });
+    await expect(desc, `at ${width}px`).toHaveCSS('font-size', size);
+  }
+});

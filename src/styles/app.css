@@ -989,6 +989,16 @@ path.recharts-tooltip-cursor {
   /* The brief's evidence rows stood 18px tall and close: a row of their own, 24px. */
   .evidence-jump { min-height: 24px; align-items: center; }
 }
+/* The header's buttons to a finger — the menu, search and the theme — are 44px to press, as every tab bar and the
+   graph's tools are (an invisible hit area, nothing drawn differently). They were a mouse's 28 to 32px, and they are
+   what a phone reader presses on every page. The tools part by 12px so two areas never overlap. */
+@media (pointer: coarse) {
+  .app-bar .mantine-Burger-root, .app-bar-tools .mantine-ActionIcon-root { position: relative; overflow: visible; }
+  .app-bar .mantine-Burger-root::after, .app-bar-tools .mantine-ActionIcon-root::after {
+    content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%);
+  }
+  .app-bar-tools { gap: 12px !important; }
+}
 
 /* Stronger tab hierarchy: muted inactive tabs, bright + bold active tab with a thicker accent underline. */
 .mantine-Tabs-tab {
@@ -3315,12 +3325,16 @@ html.hero-full-open, html.hero-full-open body { overflow: hidden; }
 /* The median's rise is beside Play on a wide screen (the graph's `.strata-hook`): here only on a phone, which has
    no room for it there. */
 @media screen and (min-width: 30.01em) { .home-stat[data-only='phone'] { display: none; } }
-/* A phone: two figures a line, no hairline at a line's start; a longer one's words go under its number's line. */
+/* A phone: two figures a line, no hairline at a line's start, each its number over its words — so the six read
+   alike. (A short label had sat beside its number and a long one under it, which left the two columns ragged.) */
 @media (max-width: 36em) {
-  .home-stat-row { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; width: 100%; }
-  .home-stat { flex-wrap: wrap; white-space: normal; }
+  .home-stat-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; width: 100%; }
+  .home-stat { flex-direction: column; align-items: flex-start; gap: 0; white-space: normal; }
   .home-stat + .home-stat { border-left: 0; margin-left: 0; padding-left: 0; }
 }
+/* A page's description on a phone: the body's 15px, not the lead's 18, so a page's title, its description and its
+   first figures share the first screen (Divisions' ran four lines at 18). */
+@media (max-width: 30em) { .page-description { font-size: var(--mantine-font-size-md) !important; } }
 /* The rest of the site, at the page's foot: plain links under a hairline, no cards. */
 .home-more { border-top: 1px solid var(--hairline); padding-top: var(--mantine-spacing-md); }
 .home-more-title { margin: 0 0 var(--mantine-spacing-sm); font: inherit; }

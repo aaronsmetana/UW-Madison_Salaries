@@ -361,6 +361,8 @@ test('on a phone the plot is in the first screen, and every control of the graph
   await page.goto('./');
   await expect(field(page)).toHaveAttribute('data-settled', 'true', { timeout: 30_000 });
   expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), 'not a touch screen, so this proves nothing').toBe(true);
+  // No caret at load on a touch screen (a mouse's page has one): it brought up the keyboard, and the list over the graph.
+  await expect(searchBox(page)).not.toBeFocused();
   // The lead's first sentence alone; the search is the next thing down.
   await expect(page.locator('.home-lead-more')).toBeHidden();
   const plot = await box(page, '.strata-plot');
@@ -389,5 +391,12 @@ test('on a phone the plot is in the first screen, and every control of the graph
   await expect(page.locator('.strata-hook')).toHaveCount(0);
   await expect(page.locator('.home-stat[data-only="phone"]')).toBeVisible();
   await expect(page.locator('.home-stat[data-only="phone"] .home-stat-value')).toHaveText(/^\+\d+%$/);
+  // Every figure its number over its words, so the two columns read alike.
+  const stats = await page.locator('.home-stat').evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent !== null).map((e) => {
+    const v = e.querySelector('.home-stat-value')!.getBoundingClientRect(), l = e.querySelector('.home-stat-label')!.getBoundingClientRect();
+    return { label: e.textContent, under: l.top >= v.bottom - 1, aligned: Math.abs(l.left - v.left) < 1 };
+  }));
+  expect(stats.length).toBeGreaterThanOrEqual(4);
+  for (const st of stats) expect(st.under && st.aligned, `${st.label}: its words are not under its number`).toBe(true);
   await ctx.close();
 });

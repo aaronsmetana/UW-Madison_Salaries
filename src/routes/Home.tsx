@@ -483,7 +483,9 @@ export default function Home() {
       {...searchProps}
       peopleInGroup={SEARCH_PEOPLE}
       size="lg"
-      autoFocus={firstSearchRef.current && !arrivedWithQuery.current}
+      // Not on a touch screen: there a caret at load brings up the keyboard on some phones, and the list over the
+      // graph, before the reader has seen the page. A finger reaches the box in one tap.
+      autoFocus={firstSearchRef.current && !arrivedWithQuery.current && !coarse}
       whileFocused
       listLimit={midPlot}
       // Beside the title the box is narrower than the list's two columns: the list takes them anyway.
