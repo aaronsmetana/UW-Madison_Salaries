@@ -56,12 +56,76 @@ function hashedParquet(): Plugin {
   };
 }
 
+/**
+ * Each fixed address, with the page it shows and that page's name (what its useDocTitle call sets). An old name
+ * (/paycheck) shows the page it became, and its copy names that page as the canonical one.
+ */
+const PAGE_COPIES: Array<{ files: string[]; page: string; title: string }> = [
+  { files: ['titles.html'], page: 'titles', title: 'Titles' },
+  { files: ['divisions.html'], page: 'divisions', title: 'Divisions' },
+  { files: ['compare.html'], page: 'compare', title: 'Compare' },
+  { files: ['raises.html'], page: 'raises', title: 'Raises' },
+  { files: ['raise-case.html'], page: 'raise-case', title: 'Raise case' },
+  { files: ['screening.html'], page: 'screening', title: 'Screening' },
+  { files: ['people.html'], page: 'people', title: 'People' },
+  // `data` is also the folder the data files live in, and GitHub Pages answers a folder's address with a 301 to
+  // `/data/`, which `data/index.html` then serves; `data.html` is there in case the file is tried first.
+  { files: ['data.html', 'data/index.html'], page: 'data/', title: 'About the data' },
+  { files: ['paycheck.html'], page: 'titles', title: 'Titles' },
+  { files: ['explore.html'], page: 'divisions', title: 'Divisions' },
+  { files: ['reports.html'], page: 'raise-case', title: 'Raise case' },
+];
+
+/**
+ * A copy of index.html at each fixed address (PAGE_COPIES). GitHub Pages has no rewrite rule: an address with no
+ * file behind it is answered by 404.html, whose script sends the reader on to `/?/titles` for spa-restore.ts to put
+ * back. The reader gets there, but the address itself answered HTTP 404 — every page in the sitemap read as missing
+ * to a search engine — and every shared link cost a second round trip. GitHub Pages serves `/titles` from
+ * `titles.html` with a 200. Addresses with a name in them (`/person/…`, `/school/…`) still go through 404.html.
+ *
+ * Each copy names its own page in the head — title, canonical address, social card — as useDocTitle does once the
+ * app runs: a link unfurler, or a crawler that runs no script, reads only this file, and index.html names the
+ * landing page. A replacement that finds nothing to replace fails the build rather than ship a copy that calls
+ * itself the landing page. The copies stay out of the service worker's precache (`globIgnores`): offline, every
+ * address is answered from index.html already.
+ */
+function pageCopies(): Plugin {
+  return {
+    name: 'page-copies',
+    enforce: 'post',
+    generateBundle(_, bundle) {
+      const index = bundle['index.html'];
+      if (index?.type !== 'asset' || typeof index.source !== 'string') this.error('page-copies: no index.html in the bundle');
+      const html = index.source as string;
+      const home = /<link rel="canonical" href="([^"]+)"/.exec(html)?.[1];
+      if (!home) this.error('page-copies: index.html names no canonical address');
+      for (const { files, page, title } of PAGE_COPIES) {
+        const url = `${home}${page}`;
+        const full = `${title} · UW–Madison Salaries`;
+        let copy = html;
+        for (const [pattern, value] of [
+          [/(<link rel="canonical" href=")[^"]*/, url],
+          [/(<meta property="og:url" content=")[^"]*/, url],
+          [/(<title>)[^<]*/, full],
+          [/(<meta property="og:title" content=")[^"]*/, full],
+          [/(<meta name="twitter:title" content=")[^"]*/, full],
+        ] as const) {
+          if (!pattern.test(copy)) this.error(`page-copies: ${pattern} is not in index.html`);
+          copy = copy.replace(pattern, `$1${value}`);
+        }
+        for (const fileName of files) this.emitFile({ type: 'asset', fileName, source: copy });
+      }
+    },
+  };
+}
+
 export default defineConfig({
   base: '/UW-Madison_Salaries/',
   plugins: [
     react(),
     cspPlugin(),
     hashedParquet(),
+    pageCopies(),
     VitePWA({
       // We call registerSW() ourselves (src/main.tsx) via the virtual module, so skip the
       // plugin's own injected bootstrap script.
@@ -90,6 +154,8 @@ export default defineConfig({
         clientsClaim: true,
         // Exclude .wasm from precache (the two DuckDB bundles are large) — cached at runtime instead.
         globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
+        // The page copies (pageCopies) are index.html under other names. Workbox's own default is the first entry.
+        globIgnores: ['**/node_modules/**/*', ...PAGE_COPIES.flatMap((c) => c.files)],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.endsWith('.wasm'),
