@@ -1,21 +1,20 @@
 /**
- * CPI-U (Consumer Price Index for All Urban Consumers, U.S. city average, all items, NSA) annual
- * averages, used to express a past year's salary in today's purchasing power ("real dollars").
+ * CPI-U (Consumer Price Index for All Urban Consumers, U.S. city average, all items, NSA, series CUUR0000SA0)
+ * annual averages, used to express a past year's salary in today's purchasing power ("real dollars").
  *
- * 2021–2024 are BLS's published annual averages (bls.gov/cpi — historical-cpi-u supplemental
- * files). 2025 and 2026 aren't full published annual averages yet — 2025 had a data-collection
- * gap (Oct/Nov, 2025 lapse in appropriations) and 2026 is a partial year — so both are approximated
- * by applying BLS's reported year-over-year inflation rates (~2.6% avg for 2025; ~4.2% for the
- * 12 months ending May 2026) forward from the prior year. Treat any figure using a 2025/2026 base
- * as approximate; re-derive once BLS publishes final annual averages.
+ * 2021–2025 are BLS's published annual averages (data.bls.gov, read 2026-12-15). 2025's is BLS's own average of
+ * eleven months: no prices were collected for October 2025, in the lapse in appropriations. 2026 is not a full year
+ * yet, so it is the average of the months BLS has published, January–November (11 months, 333.067); the December
+ * figure and the official annual average come out in mid-January 2027, and this line should be set to it then.
+ * The 2026 figure used to be projected from May's 12-month rate (335.4), which overstated it by 0.7%.
  */
 const CPI_U_ANNUAL: Record<number, number> = {
   2021: 270.97,
   2022: 292.655,
   2023: 304.702,
   2024: 313.689,
-  2025: 321.85, // approx (see file comment)
-  2026: 335.4, // approx (see file comment)
+  2025: 321.943,
+  2026: 333.067, // January–November average; set to BLS's annual average when published (see above)
 };
 
 const YEARS = Object.keys(CPI_U_ANNUAL).map(Number);

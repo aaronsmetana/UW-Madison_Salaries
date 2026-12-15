@@ -130,6 +130,8 @@ export default function DataHealth() {
     | undefined;
   const pipeline: PipelineFacts = {
     snapshots: snaps.length,
+    // Workbooks, not snapshots: Nov 2021's one workbook held two sheets, the titles before and after TTC.
+    workbooks: new Set(snaps.map((s) => s.source_file)).size,
     columnsMapped: latestSnap ? Object.keys(latestSnap.detected_mapping).length || null : null,
     peopleLatest: latestSnap?.distinct_people ?? null,
     totalRows: manifest?.total_rows,

@@ -96,15 +96,17 @@ export function snapAxisProps(rows: readonly SnapRow[], dataKey = 'x', opts: { y
 }
 
 /**
- * The breaks in this data that are not changes in pay or staff: the reclassification, the report
- * that stopped covering students and trainees, and the Sep 2025 change in how 9-month pay is
- * reported. One list, so every chart marks the same three dates the same way — the Retention tab
- * used to guess its "coverage change" as whichever step had the most churn, which in some divisions
- * is a different step entirely.
+ * The breaks in this data that are not changes in pay or staff: the reclassification, and the Sep 2025 change in
+ * how 9-month pay is reported. One list, so every chart marks the same dates the same way.
+ *
+ * Oct 2023 was a third, "the report that stopped covering students and trainees", and it never was: that report
+ * lists no unpaid $0 appointments (Aug 2022 had 7,277, mostly affiliates coded OT1–OT6), which no count here ever
+ * included. Paid people rose 7.5% into it, every employee category held or grew (Employees in Training 636 → 694),
+ * and paid leavers ran 1.2% a month across its 14-month step, inside the 1.2–2.1% of every other step. So nothing
+ * about paid headcount, joiners or leavers breaks there, and no chart marks it.
  */
 export const KNOWN_BREAKS = [
   { id: 'ttc', snapshotId: '2021-11-post', date: '2021-11-01', label: 'TTC reclassification', short: 'TTC', kind: 'relabel' },
-  { id: 'scope2023', snapshotId: '2023-10', date: '2023-10-01', label: 'Oct 2023 scope change', short: 'scope change', kind: 'coverage' },
   { id: 'nineMonth2025', snapshotId: '2025-09', date: '2025-09-01', label: '9-month pay reported differently', short: '9-month reporting', kind: 'reporting' },
 ] as const;
 

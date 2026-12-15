@@ -28,7 +28,7 @@ export const SECTION_TAB: Record<string, AboutTab> = {
   disclaimer: 'accuracy', 'leaves-out': 'accuracy', describes: 'accuracy', 'source-changed': 'accuracy', identity: 'accuracy', privacy: 'accuracy',
   pipeline: 'method', 'how-it-works': 'method', methodology: 'method',
   'salary-ranges': 'ranges', 'range-chart': 'ranges', 'minimum-only': 'ranges', 'band-rules': 'ranges',
-  'snapshot-glance': 'snapshots', snapshots: 'snapshots', ttc: 'snapshots', 'scope-change': 'snapshots', mapping: 'snapshots',
+  'snapshot-glance': 'snapshots', snapshots: 'snapshots', ttc: 'snapshots', 'nine-month': 'snapshots', 'unpaid-rows': 'snapshots', mapping: 'snapshots',
   departments: 'renames', duplicates: 'renames',
 };
 

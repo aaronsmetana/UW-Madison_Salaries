@@ -173,24 +173,32 @@ test('Changes bins raises by 1%, with no change neutral and counted, and cuts in
   for (const up of await card.locator('.raise-bin-up').all()) await expect(up).toHaveAttribute('fill', 'var(--mark-up)');
 });
 
-test('Retention marks the Oct 2023 coverage change, even where another step had more churn', async ({ page }) => {
+/**
+ * Oct 2023 was marked as a "coverage change" (the report "stopped covering students and trainees"), and it never was:
+ * that report lists no unpaid $0 appointments, which no count here includes. Paid people rose into it, every category
+ * held or grew, and paid leavers ran a month's ordinary rate across its 14-month step (snapTime). So Retention marks
+ * no step, and Trends marks only the TTC relabel and the 9-month reporting change, on its pay chart.
+ */
+test('Retention marks no step: paid joiners and leavers read straight across every report', async ({ page }) => {
   for (const q of ['', `&school=${encodeURIComponent('Intercollegiate Athletics')}`]) {
     await tab(page, 'retention', q);
     const turnover = page.locator('.turnover');
-    await expect(turnover).toHaveAttribute('data-coverage-at', /\S/, { timeout: 60_000 });
-    await expect(turnover).toHaveAttribute('data-coverage-at', 'Oct 2023');
-    await expect(turnover.locator('.coverage-marker')).toHaveCount(1);
+    await expect(turnover.locator('.recharts-bar-rectangle').first()).toBeVisible({ timeout: 60_000 });
+    await expect(turnover.locator('.recharts-reference-line line[stroke-dasharray="2 4"]')).toHaveCount(0);
+    await expect(turnover.locator('.break-label')).toHaveCount(0);
+    await expect(turnover).not.toContainText(/scope change|students and trainees/);
   }
 });
 
-test('Trends marks the TTC relabel, the scope change and the 9-month reporting change', async ({ page }) => {
+test('Trends marks the TTC relabel and the 9-month reporting change, and no scope change', async ({ page }) => {
   await tab(page, 'trends');
   const labels = page.locator('.break-label');
-  await expect(labels).toHaveCount(3, { timeout: 60_000 });
+  await expect(labels).toHaveCount(2, { timeout: 60_000 });
   const text = (await labels.allTextContents()).join(' | ');
   expect(text).toMatch(/TTC/);
-  expect(text).toMatch(/scope change/);
   expect(text).toMatch(/9-month/);
+  expect(text).not.toMatch(/scope change/);
+  await expect(page.getByText(/students and trainees|scope change/)).toHaveCount(0);
 });
 
 /** Pairs of boxes in `sel` (within one svg each) closer than `gap` px where they share a line. */
@@ -213,7 +221,7 @@ async function crowded(page: Page, sel: string, gap: number) {
 test("on a phone, Trends' break labels stay apart", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await tab(page, 'trends');
-  await expect(page.locator('.break-label')).toHaveCount(3, { timeout: 60_000 });
+  await expect(page.locator('.break-label')).toHaveCount(2, { timeout: 60_000 });
   expect(await crowded(page, '.break-label', 6)).toEqual([]);
 });
 
@@ -232,21 +240,6 @@ test("Retention's tooltip names each series and fits a phone", async ({ page }) 
     const t = (await tip.boundingBox())!;
     expect(t.x, `the tooltip starts off the screen at ${frac}`).toBeGreaterThanOrEqual(0);
     expect(t.x + t.width, `the tooltip ends off the screen at ${frac}`).toBeLessThanOrEqual(375);
-  }
-});
-
-test("Retention's scope-change label sits clear of the axis", async ({ page }) => {
-  for (const width of [375, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    await tab(page, 'retention');
-    const label = page.locator('.turnover .break-label');
-    await expect(label).toHaveCount(1, { timeout: 60_000 });
-    const l = (await label.boundingBox())!;
-    const ticks = await page.locator('.turnover .recharts-yAxis .recharts-cartesian-axis-tick-value').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; }));
-    for (const k of ticks) {
-      const hit = l.x < k.r && k.l < l.x + l.width && l.y < k.b && k.t < l.y + l.height;
-      expect(hit, `at ${width}px the label covers a y-axis tick`).toBe(false);
-    }
   }
 });
 

@@ -6,7 +6,7 @@ import {
 } from 'recharts';
 import { AXIS_TICK, GRID, Y_PAD, fmtUsd, chartKeys, fmtCount, CHART_SERIES } from '../lib/chartStyle';
 import { snapX, snapAxisProps, knownBreak } from '../lib/snapTime';
-import { BreakLabel, BreakLabels } from './chart/BreakLabel';
+import { BreakLabels } from './chart/BreakLabel';
 import { TipSurface } from './chart/ChartTooltip';
 import { useControls, METRIC_LABEL } from '../state/controls';
 import { useSql, useSummary } from '../lib/hooks';
@@ -168,15 +168,12 @@ export function TrendsPanel() {
   const axis = useMemo(() => snapAxisProps(plot), [plot]);
 
   // The breaks that are not changes in pay or staff, from the one list every chart marks (snapTime's
-  // KNOWN_BREAKS): the TTC relabel and the Sep 2025 change in 9-month reporting on the pay chart, the Oct
-  // 2023 scope change on the headcount chart. The last used to be guessed as "the biggest headcount drop",
-  // which in some divisions lands on a different step entirely.
+  // KNOWN_BREAKS): the TTC relabel and the Sep 2025 change in 9-month reporting, on the pay chart. The headcount
+  // chart has none: paid headcount reads straight across every report (snapTime on Oct 2023).
   const inRange = (x: number) => plot.length > 1 && x >= plot[0].x && x <= plot[plot.length - 1].x;
   const ttc = knownBreak('ttc');
-  const scope23 = knownBreak('scope2023');
   const nine = knownBreak('nineMonth2025');
   const ttcX = inRange(snapX(ttc.date, ttc.snapshotId)) ? snapX(ttc.date, ttc.snapshotId) : undefined;
-  const coverageX = inRange(snapX(scope23.date, scope23.snapshotId)) ? snapX(scope23.date, scope23.snapshotId) : undefined;
   const nineX = inRange(snapX(nine.date, nine.snapshotId)) ? snapX(nine.date, nine.snapshotId) : undefined;
 
   const periodX = periodFrom && periodTo && plot.length > 1
@@ -273,9 +270,6 @@ export function TrendsPanel() {
           />
           <Tooltip content={() => null} />
 
-          {coverageX != null && <ReferenceLine x={coverageX} stroke="var(--mantine-color-gray-5)" strokeDasharray="2 4" />}
-          {coverageX != null && <Customized component={<BreakLabel at={coverageX} texts={[scope23.label, scope23.short]} />} />}
-
           {/* Two counts, not a direction or this page's subject: the ink and the guide grey, told apart by their
               lightness and named at their ends. Neither is dashed — a dash on these charts is a reference line. */}
           <Line type="linear" dataKey="hc" name="Headcount" stroke="var(--mantine-color-text)" strokeWidth={2} dot {...chartAnim(!entrance)} />
@@ -287,7 +281,6 @@ export function TrendsPanel() {
                   { key: 'hc', text: 'Headcount', color: 'var(--mantine-color-text)' },
                   { key: 'renew', text: 'Ongoing (renewable) appts', color: 'var(--mantine-color-dimmed)' },
                 ]}
-                endBreaks={coverageX != null ? [{ at: coverageX, texts: [scope23.label, scope23.short] }] : []}
               />
             }
           />
@@ -316,10 +309,10 @@ export function TrendsPanel() {
           Headcount = people with a paid appointment; unpaid $0 affiliate appointments are excluded.{' '}
           <b>Ongoing (renewable)</b> = staff on a continuing (&ldquo;Regular&rdquo;) appointment — excludes terminal
           and temporary ones; appointment type is only recorded from Sep 2025 on, so that line starts there. The
-          dashed markers are changes in the data, not in pay or staff: at Oct 2023 the source's coverage changed
-          (some reports excluded students and trainees), so headcount across it partly reflects coverage, not
-          hiring or leaving; from Sep 2025 9-month pay is reported ×11/9, which moves the median of a group with
-          9-month faculty. The change across that step is given like for like, the ×11/9 taken out.
+          dashed markers are changes in the data, not in pay or staff: Nov 2021&apos;s TTC relabel, and from Sep 2025
+          9-month pay reported ×11/9, which moves the median of a group with 9-month faculty. The change across that
+          step is given like for like, the ×11/9 taken out. Some reports also list unpaid $0 appointments and some
+          don&apos;t; none is counted here, so headcount reads straight across every report.
         </>}
       />
     </Card>

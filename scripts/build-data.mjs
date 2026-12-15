@@ -203,6 +203,9 @@ function readGrades() {
         effective_year: parseNum(pick(r, 'effective_year')),
         retrieved: clean(pick(r, 'retrieved')),
         source: clean(pick(r, 'source')),
+        // HR's page gives no date; where the university announced one, the day and the announcement.
+        effective: clean(pick(r, 'effective')),
+        effective_source: clean(pick(r, 'effective_source')),
       };
     })
     .filter((x) => x.grade != null && x.min != null && (x.max == null || x.max > x.min));
@@ -608,7 +611,8 @@ async function main() {
   const floorRows = gradedRows.filter((r) => floorKeys.has(keyOf(r)));
   const coverage = gradedRows.length ? matchedRows.length / gradedRows.length : null;
   const SPARSE_BELOW = 0.5;
-  // Where the newest figures came from, and when: HR states no effective date, so the day they were read.
+  // Where the newest figures came from, and when: the day they were read from HR's page (which states no effective
+  // date), and the effective date where the university announced one.
   const newest = gradeRows.filter((g) => g.effective_year === maxEff);
   const retrievedAt = newest.map((g) => g.retrieved).filter(Boolean).sort().pop() ?? null;
 
@@ -625,6 +629,8 @@ async function main() {
     floor_coverage: gradedRows.length ? floorRows.length / gradedRows.length : null,
     retrieved_at: retrievedAt,
     source_url: newest.map((g) => g.source).find(Boolean) ?? null,
+    effective_at: newest.map((g) => g.effective).filter(Boolean).sort().pop() ?? null,
+    effective_source: newest.map((g) => g.effective_source).find(Boolean) ?? null,
     structure_change: structureChange(gradeRows),
     released_with: releasedWith(dataSnaps, retrievedAt),
     status:

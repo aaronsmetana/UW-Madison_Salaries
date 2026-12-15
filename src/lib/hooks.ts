@@ -157,6 +157,10 @@ export interface ReferenceStatus {
   /** The day the newest figures were read from HR (it states no effective date), and where. */
   retrieved_at?: string | null;
   source_url?: string | null;
+  /** The day the newest figures took effect, where the university announced one (HR's page states none), and the
+   *  announcement. */
+  effective_at?: string | null;
+  effective_source?: string | null;
   /** The median change in range minimum between the two newest years of figures, e.g. 0.03. */
   structure_change?: number | null;
   /** The newest snapshot dated on or before `retrieved_at`: the release the ranges came out with. */

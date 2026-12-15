@@ -74,7 +74,8 @@ export function RangesTab() {
           sub={<>
             UW–Madison&apos;s{' '}
             <Anchor href={ref?.source_url ?? 'https://hr.wisc.edu/pay/salary-structure/'} target="_blank" rel="noopener noreferrer" inherit>published salary structure</Anchor>
-            {retrieved ? `, retrieved ${retrieved}` : ''}. HR states no effective date.
+            {retrieved ? `, retrieved ${retrieved}` : ''}
+            {ref?.effective_at ? <>, effective {fmtDate(ref.effective_at)}{ref.effective_source ? <> (<Anchor href={ref.effective_source} target="_blank" rel="noopener noreferrer" inherit>UW–Madison&apos;s announcement</Anchor>)</> : null}.</> : '. HR states no effective date.'}
             {ref?.structure_change != null ? <> Figures are <b data-structure-change>{fmtChange(ref.structure_change)}</b> on the ranges this site carried before.</> : null}
           </>}
         >

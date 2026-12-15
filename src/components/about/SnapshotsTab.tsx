@@ -15,8 +15,8 @@ import { num, usd } from '../../lib/format';
 import { ICON } from '../../lib/ui';
 import type { Manifest, SnapshotInfo } from '../../lib/manifest';
 
-/** Note rows the rest of the site links to by name: a person's "TTC", the caveats' scope change. */
-const NOTE_IDS: Record<string, string> = { '2021-11-post': 'ttc', '2023-10': 'scope-change' };
+/** Note rows the rest of the site links to by name: a person's "TTC", the caveats' 9-month pay and unpaid rows. */
+const NOTE_IDS: Record<string, string> = { '2021-11-post': 'ttc', '2023-10': 'unpaid-rows', '2025-09': 'nine-month' };
 
 /** Table header with an explanatory tooltip (the dotted "help" underline). */
 function Th({ children, tip }: { children: ReactNode; tip: string }) {
@@ -142,7 +142,7 @@ export function SnapshotsTab({ manifest, ordered, latestId }: { manifest: Manife
     <Stack gap="lg">
       <Card id="snapshot-glance">
         <CardTitle anchorId="snapshot-glance"
-          sub={noted.length ? 'Numbered snapshots carry a note in the table below. Two breaks matter most: the Nov 2021 relabel and the Oct 2023 scope change.' : undefined}>
+          sub={noted.length ? 'Numbered snapshots carry a note in the table below. Two breaks matter most: the Nov 2021 relabel and Sep 2025’s change in how 9-month pay is reported.' : undefined}>
           {num(ordered.length)} snapshots at a glance
         </CardTitle>
         <SimpleGrid cols={{ base: 1, md: 2 }} spacing="xl">
@@ -288,8 +288,8 @@ export function SnapshotsTab({ manifest, ordered, latestId }: { manifest: Manife
           </Table>
         </ScrollArea.Autosize>
         <Text size="xs" c="dimmed" mt="sm">
-          Hover any column heading for its definition. A numbered note sits under its snapshot — the Nov 2021 TTC relabel, the
-          Oct 2023 scope change, or what the newest release changed.
+          Hover any column heading for its definition. A numbered note sits under its snapshot — the Nov 2021 TTC relabel, a
+          report with no unpaid rows, the Sep 2025 change in 9-month pay, or what the newest release changed.
         </Text>
       </Card>
 

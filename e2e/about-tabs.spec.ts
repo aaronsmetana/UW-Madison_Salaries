@@ -5,7 +5,7 @@ import { test, expect, type Page } from '@playwright/test';
  * About the data as the person page is shaped (header, fact strip, tabs of cards). The header, the strip of seven
  * facts and six tabs on every tab; Overview by default; the tab in the address. The old page's "Jump to" chips, its
  * side index and (here) the release tag are gone. Each tab holds what it promises — Overview's five summaries, all
- * eleven caveats, the seven steps and six rules, every grade on one axis and every minimum as a tile, a snapshot
+ * twelve caveats, the seven steps and six rules, every grade on one axis and every minimum as a tile, a snapshot
  * table of eight columns with two charts over it, renames a release at a time and the flagged duplicates first.
  * Every figure is read from the data, the five copy checks hold, and nothing scrolls the page sideways on a phone.
  */
@@ -61,12 +61,12 @@ test('Overview sums up everything, at about a quarter of the old page', async ({
   expect(height, 'Overview should be about 2,600px; the old page was 11,800').toBeLessThan(3_200);
 });
 
-test('Accuracy lists all eleven caveats, grouped, each group a chip away', async ({ page }) => {
+test('Accuracy lists all twelve caveats, grouped, each group a chip away', async ({ page }) => {
   await open(page, 'accuracy', '#identity');
-  await expect(page.locator('#disclaimer .rule-row')).toHaveCount(11);
+  await expect(page.locator('#disclaimer .rule-row')).toHaveCount(12);
   await expect(page.locator('#disclaimer .caveat-group')).toHaveCount(3);
   const chips = page.locator('.caveat-jumps .jump-chip');
-  await expect(chips).toHaveText([/^What the pay figure leaves out\s*4$/, /^Who a row really describes\s*4$/, /^When the source itself changed\s*3$/]);
+  await expect(chips).toHaveText([/^What the pay figure leaves out\s*4$/, /^Who a row really describes\s*4$/, /^When the source itself changed\s*4$/]);
   await chips.nth(2).click();
   await expect(page.locator('#source-changed')).toBeInViewport();
   await expect(page.locator('#privacy')).toContainText('Nothing beyond the released report is stored.');
@@ -256,4 +256,35 @@ test.describe('on a phone', () => {
       - document.querySelector('.rename-releases')!.getBoundingClientRect().bottom);
     expect(gap, 'the chosen release’s renames are not right under the releases').toBeLessThan(120);
   });
+});
+
+/**
+ * What the page says of its sources holds against them (checked 2026-12-15): the workbooks are counted as files, not
+ * snapshots (Nov 2021's one held both TTC sheets); the ranges' effective date is the university's announced one, with
+ * the announcement; a records request goes to UW–Madison's custodian; and Oct 2023 is the report with no unpaid rows,
+ * not one that "dropped students and trainees", which the paid counts never showed.
+ */
+test('the About page says of its sources what they say', async ({ page }) => {
+  const manifest = read<{ snapshots: { source_file: string; row_count: number }[] }>('manifest.json');
+  const workbooks = new Set(manifest.snapshots.filter((s) => s.row_count).map((s) => s.source_file)).size;
+  expect(workbooks, 'one workbook holds two snapshots').toBeLessThan(manifest.snapshots.filter((s) => s.row_count).length);
+
+  await open(page, 'method', '.pipeline-step');
+  await expect(page.locator('#pipeline .pipeline-step').nth(1)).toContainText(`${workbooks} workbooks`);
+
+  await open(page, 'ranges', '#salary-ranges');
+  const ranges = page.locator('#salary-ranges');
+  await expect(ranges).toContainText(/effective Jun 28, 2026/);
+  await expect(ranges.getByRole('link', { name: /^UW–Madison.s announcement$/ })).toHaveAttribute('href', /news\.wisc\.edu/);
+  await expect(ranges).not.toContainText('HR states no effective date');
+
+  await open(page, 'overview', '#source');
+  await expect(page.getByRole('link', { name: 'File your own request →' })).toHaveAttribute('href', 'https://compliance.wisc.edu/public-records/');
+
+  for (const tab of ['overview', 'accuracy', 'snapshots']) {
+    await open(page, tab, tab === 'snapshots' ? '.snap-note-row' : '#disclaimer, #rely');
+    await expect(page.locator('main'), tab).not.toContainText(/students and trainees|scope change/);
+  }
+  await expect(page.locator('#unpaid-rows')).toContainText('no unpaid $0 appointments');
+  await expect(page.locator('#nine-month')).toContainText('Workday');
 });

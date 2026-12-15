@@ -1,10 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Stack, Card, Text, Skeleton, Group } from '@mantine/core';
 import {
-  ResponsiveContainer, ComposedChart, BarChart, Bar, Cell, Line, XAxis, YAxis, Tooltip, CartesianGrid, Customized,
+  ResponsiveContainer, ComposedChart, BarChart, Bar, Cell, Line, XAxis, YAxis, Tooltip, CartesianGrid,
   ReferenceLine,
 } from 'recharts';
-import { BreakLabels } from './chart/BreakLabel';
 import { AXIS_TICK, GRID, BAR_RADIUS, TIP_STYLE, TIP_LABEL_STYLE, fmtSnapTick, chartKeys, fmtCount } from '../lib/chartStyle';
 import { useControls } from '../state/controls';
 import { useSummary, useSql } from '../lib/hooks';
@@ -19,7 +18,6 @@ import { CardTitle } from './CardTitle';
 import { TipSurface } from './chart/ChartTooltip';
 import { MarkerLegend } from './markers';
 import { chartAnim, useEntrance } from '../lib/motion';
-import { knownBreak } from '../lib/snapTime';
 import { useWidth } from '../lib/useWidth';
 import { monthsBetween } from '../lib/cadence';
 
@@ -159,11 +157,9 @@ export function CohortPanel() {
       startN: r.start_n, months, leftShare, leftPerMonth: leftShare != null ? leftShare / months : null,
     };
   }), [flow]);
-  // The Oct 2023 scope change (snapTime's KNOWN_BREAKS), when the source's coverage changed. It used to
-  // be guessed as the step with the most churn, which in some divisions is another step entirely.
-  const scope23 = knownBreak('scope2023');
+  // No step is marked: paid joiners and leavers read straight across every report (snapTime on Oct 2023, which was
+  // marked as a "coverage change" that the paid counts never had).
   const lastStep = turnover[turnover.length - 1] ?? null;
-  const coverageLabel = turnover.find((r) => r.id === scope23.snapshotId)?.label;
 
   if (isFetching && !data) {
     return (
@@ -277,7 +273,7 @@ export function CohortPanel() {
           <ChartSkeleton height={280} />
         ) : (
           <>
-            <div className="turnover" data-coverage-at={coverageLabel ?? ''} ref={turnRef}>
+            <div className="turnover" ref={turnRef}>
             <ResponsiveContainer width="100%" height={280}>
               <ComposedChart {...chartKeys('Workforce turnover')} data={turnover} margin={{ left: 12, right: 12, top: 18 }}>
                 <CartesianGrid {...GRID} />
@@ -302,11 +298,6 @@ export function CohortPanel() {
                   contentStyle={{ ...TIP_STYLE, whiteSpace: 'normal' }}
                   labelStyle={TIP_LABEL_STYLE}
                 />
-                {coverageLabel && (
-                  <ReferenceLine x={coverageLabel} stroke="var(--mantine-color-gray-5)" strokeDasharray="2 4" className="coverage-marker" />
-                )}
-                {/* Its words above the plot, as on Trends: inside it, they sat on the y-axis's top tick. */}
-                {coverageLabel && <Customized component={<BreakLabels marks={[{ at: coverageLabel, texts: [scope23.label, scope23.short] }]} />} />}
                 <ReferenceLine y={0} stroke="var(--mantine-color-default-border)" />
                 <Bar
                   {...chartAnim(!entrance)}
@@ -351,9 +342,8 @@ export function CohortPanel() {
                 each divided by the months the step covers: snapshots run 4 to 14 months apart, so a step's raw count
                 says as much about its length as about hiring. The table gives both.
                 Counts paid staff only (unpaid $0 affiliates excluded); the duplicate Pre-TTC snapshot is
-                omitted. The dashed marker is Oct 2023, when the source's coverage changed (some reports excluded
-                students and trainees): joiners and leavers across it partly reflect coverage, not hiring or
-                attrition. The tooltip and the table also give those who left as a share of the staff at the start
+                omitted. Some reports also list unpaid $0 appointments and some don&apos;t; none is counted, so every
+                step reads like for like. The tooltip and the table also give those who left as a share of the staff at the start
                 of each step, and that share per month.
               </>}
             />

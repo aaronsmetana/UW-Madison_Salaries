@@ -329,9 +329,9 @@ test.describe('data · about', () => {
     await page.goto('./data?tab=method');
     const pipeline = page.locator('#pipeline');
     await expect(pipeline).toContainText(`${n(manifest.total_rows)} rows`, { timeout: 60_000 });
-    await expect(pipeline).toContainText(
-      `${n(ingested.length)} workbook${ingested.length === 1 ? '' : 's'}`
-    );
+    // Workbooks are files, not snapshots: Nov 2021's one held both TTC sheets.
+    const workbooks = new Set(ingested.map((s: { source_file: string }) => s.source_file)).size;
+    await expect(pipeline).toContainText(`${n(workbooks)} workbook${workbooks === 1 ? '' : 's'}`);
 
     // The two per-report figures name the report they were measured on, so neither can be read as
     // spanning the whole dataset the way the row total does.

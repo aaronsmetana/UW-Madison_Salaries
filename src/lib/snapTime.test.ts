@@ -66,7 +66,9 @@ describe('reportingBreaks', () => {
 });
 
 describe('KNOWN_BREAKS', () => {
-  it('lists the three breaks that are not changes in pay or staff', () => {
-    expect(KNOWN_BREAKS.map((b) => b.snapshotId)).toEqual(['2021-11-post', '2023-10', '2025-09']);
+  // Oct 2023 is not one: its report lists no unpaid $0 rows, which nothing here counts, and paid headcount, joiners
+  // and leavers read straight across it (snapTime).
+  it('lists the two breaks that are not changes in pay or staff', () => {
+    expect(KNOWN_BREAKS.map((b) => b.snapshotId)).toEqual(['2021-11-post', '2025-09']);
   });
 });

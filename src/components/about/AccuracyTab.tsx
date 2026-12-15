@@ -8,7 +8,7 @@ import { ICON } from '../../lib/ui';
 import { RecordChips, RuleRows, SectionLink, type Rule } from './shared';
 
 /**
- * How far a number here can be trusted, in full: the eleven ways one can be wrong or mislead, grouped by what
+ * How far a number here can be trusted, in full: the twelve ways one can be wrong or mislead, grouped by what
  * goes wrong, then the use these records ask of a reader. The Overview gives the short form of both.
  */
 export function AccuracyTab({ snapshots }: { snapshots: number }) {
@@ -16,9 +16,9 @@ export function AccuracyTab({ snapshots }: { snapshots: number }) {
   const joined = summary?.joined_people;
   const groups: { id: string; title: string; rows: Rule[] }[] = [
     { id: 'leaves-out', title: 'What the pay figure leaves out', rows: [
-      { term: 'Bonuses and deferred pay', text: 'Coaches, executives and others may receive supplemental, overload, deferred or one-time compensation that is not in these reports.' },
+      { term: 'Bonuses and deferred pay', text: 'Coaches, executives and others may receive supplemental, overload, deferred or one-time compensation that is not in these reports: UW–Madison’s 2025–26 one-time performance bonuses among them.' },
       { term: 'Gross, not take-home', text: 'Amounts are gross annualized figures. Benefits, taxes and retirement are excluded.' },
-      { term: 'Nominal dollars', text: `Figures are as reported, not inflation-adjusted. A person's salary trend, Divisions › Trends and Compare offer a ${REAL_BASE_YEAR} $ view based on CPI-U annual averages; treat it as a rough guide, since the latest year or two are estimated from partial-year data.` },
+      { term: 'Nominal dollars', text: `Figures are as reported, not inflation-adjusted. A person's salary trend, Divisions › Trends and Compare offer a ${REAL_BASE_YEAR} $ view based on CPI-U annual averages; treat it as a close guide, not an exact one: ${REAL_BASE_YEAR}’s average is of the months BLS has published so far, and 2025’s skips October, when no prices were collected.` },
       { term: 'Changes between snapshots', text: 'Raises, promotions, leaves or appointment changes that happen between two reports are not captured, so true earnings can be higher or lower than any number shown.',
         link: <SectionLink id="snapshots" fw={500} className="nowrap">The {num(snapshots)} snapshots →</SectionLink> },
     ] },
@@ -33,8 +33,10 @@ export function AccuracyTab({ snapshots }: { snapshots: number }) {
     { id: 'source-changed', title: 'When the source itself changed', rows: [
       { term: 'Nov 2021 · TTC', text: 'Nearly every title, job code and grade changed at once in a structural reclassification. Those are relabels, not promotions or raises.',
         link: <SectionLink id="ttc" fw={500} className="nowrap">See the note →</SectionLink> },
-      { term: 'Oct 2023 · scope change', text: 'Some reports excluded students and trainees, so headcount and joiner/leaver counts across that point partly reflect coverage, not real hiring or attrition.',
-        link: <SectionLink id="scope-change" fw={500} className="nowrap">See the note →</SectionLink> },
+      { term: 'Sep 2025 · 9-month pay', text: 'From Sep 2025 a 9-month appointment is reported at its 12-month equivalent (×11/9), about 22% higher with no change in pay. Every change across that step is given like for like, the ×11/9 taken out.',
+        link: <SectionLink id="nine-month" fw={500} className="nowrap">See the note →</SectionLink> },
+      { term: 'Unpaid rows', text: 'Some reports list unpaid $0 appointments and some don’t: 7,277 in Aug 2022, none in Oct 2023. No count here includes them, so headcount, joiners and leavers read straight across every report; only a report’s row count moves.',
+        link: <SectionLink id="unpaid-rows" fw={500} className="nowrap">See the note →</SectionLink> },
       { term: 'Column mapping', text: 'Columns are auto-detected from each spreadsheet. A mis-mapped column can attach the wrong value to a field.',
         link: <SectionLink id="mapping" fw={500} className="nowrap">Each sheet&apos;s mapping →</SectionLink> },
     ] },

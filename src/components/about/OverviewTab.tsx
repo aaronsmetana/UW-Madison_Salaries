@@ -18,6 +18,8 @@ import { PayViews, RecordChips, RECORD_FIELDS, SectionLink } from './shared';
 /** What the Overview's last card needs from the manifest: every figure it gives is read, none typed. */
 export interface PipelineFacts {
   snapshots: number;
+  /** Source workbooks: fewer than snapshots, as one workbook can hold two (Nov 2021, before and after TTC). */
+  workbooks: number;
   columnsMapped: number | null;
   peopleLatest: number | null;
   totalRows: number | null | undefined;
@@ -180,15 +182,15 @@ const CAVEAT_SUMMARY: { title: string; items: [string, string][] }[] = [
   ] },
   { title: 'When the source itself changed', items: [
     ['Nov 2021, TTC.', 'Nearly every title, job code and grade was relabeled at once.'],
-    ['Oct 2023, scope.', 'Some reports dropped students and trainees from headcount.'],
-    ['Between snapshots.', 'Raises or leaves between two reports are not captured.'],
+    ['Sep 2025, 9-month pay.', 'Reported at its 12-month equivalent: about 22% higher, with no raise.'],
+    ['Unpaid rows.', 'Some reports list $0 appointments and some don’t; no count here includes them.'],
   ] },
 ];
 
 function RelyCard() {
   return (
     <Card id="rely" className="rely-card">
-      <CardTitle anchorId="rely" right={<SectionLink id="disclaimer" size="sm" fw={500}>All 11 caveats, in full →</SectionLink>}>
+      <CardTitle anchorId="rely" right={<SectionLink id="disclaimer" size="sm" fw={500}>All 12 caveats, in full →</SectionLink>}>
         <Group gap={8} wrap="nowrap" component="span">
           <IconAlertTriangle size={ICON.control} className="caution-icon" aria-hidden />
           Before you rely on a number
@@ -254,7 +256,9 @@ function SourceCard() {
           <Anchor href="https://docs.legis.wisconsin.gov/statutes/statutes/19/ii" target="_blank" rel="noopener noreferrer" size="sm" fw={500}>
             Wisconsin Public Records Law →
           </Anchor>
-          <Anchor href="https://www.doj.state.wi.us/office-open-government/office-open-government" target="_blank" rel="noopener noreferrer" size="sm" fw={500}>
+          {/* UW–Madison's own records custodian, where a request for these records goes. It linked the state DOJ's Office of
+              Open Government, which answers for the DOJ's own records, and whose old address now lands on the DOJ's home page. */}
+          <Anchor href="https://compliance.wisc.edu/public-records/" target="_blank" rel="noopener noreferrer" size="sm" fw={500}>
             File your own request →
           </Anchor>
         </Group>
@@ -282,7 +286,7 @@ function PrivacySummaryCard() {
 function PipelineSummaryCard({ f }: { f: PipelineFacts }) {
   const steps: [string, string, string][] = [
     ['Records request', 'Wis. Stat. § 19.35', 'UFAS requests the salary report. Nothing is scraped or estimated.'],
-    ['Spreadsheet returned', plural(f.snapshots, 'workbook'), 'One row per appointment; the only input.'],
+    ['Spreadsheet returned', plural(f.workbooks, 'workbook'), 'One row per appointment; the only input.'],
     ['Columns detected', f.columnsMapped != null ? `${f.columnsMapped} columns` : '—', 'Headers matched to fields, per report.'],
     ['Rows become people', f.peopleLatest != null ? `${num(f.peopleLatest)} people` : '—', 'Linked by name and hire date.'],
     ['Kept as snapshots', f.totalRows != null ? `${num(f.totalRows)} rows` : '—', 'Added beside the old ones, never over them.'],

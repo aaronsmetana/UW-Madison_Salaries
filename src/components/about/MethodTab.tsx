@@ -16,7 +16,7 @@ export function MethodTab({ pipeline, latestLabel }: { pipeline: PipelineFacts; 
           From records request to this page
         </CardTitle>
         <DataPipeline
-          snapshots={pipeline.snapshots}
+          workbooks={pipeline.workbooks}
           columnsMapped={pipeline.columnsMapped}
           peopleLatest={pipeline.peopleLatest}
           latestLabel={latestLabel}

@@ -31,15 +31,15 @@ import { SectionLink } from './about/shared';
 type Stage = { label: string; body: ReactNode; fact?: ReactNode; link?: ReactNode };
 
 export function DataPipeline({
-  snapshots,
+  workbooks,
   columnsMapped,
   peopleLatest,
   latestLabel,
   totalRows,
   fileSize,
 }: {
-  /** Source workbooks ingested — one per snapshot, all-time. */
-  snapshots: number;
+  /** Source workbooks ingested, all-time: Nov 2021's one held two snapshots, before and after TTC. */
+  workbooks: number;
   /** Columns auto-mapped in the most recent report; null when the manifest carries no mapping. */
   columnsMapped: number | null;
   /** Distinct identities in the most recent report. */
@@ -66,8 +66,8 @@ export function DataPipeline({
     },
     {
       label: 'A published spreadsheet comes back',
-      body: 'UW returns a workbook — one sheet, one row per appointment. That workbook is the only input to everything below.',
-      fact: plural(snapshots, 'workbook'),
+      body: 'UW returns a workbook, one row per appointment (Nov 2021’s held two sheets: the titles before TTC and after). Those workbooks are the only input to everything below.',
+      fact: plural(workbooks, 'workbook'),
     },
     {
       label: 'Columns are detected',
