@@ -186,6 +186,7 @@ export default defineConfig({
   worker: { format: 'es' },
   optimizeDeps: { exclude: ['@duckdb/duckdb-wasm'] },
   // `e2e/**` holds Playwright specs (a separate test runner, its own `test()` global) — Vitest's
-  // default glob would otherwise try to collect them too and fail with a runner-mismatch error.
-  test: { exclude: [...configDefaults.exclude, 'e2e/**'] },
+  // default glob would otherwise try to collect them too and fail with a runner-mismatch error. A git worktree
+  // nested inside the checkout is another copy of the repo: collected, its tests doubled the count and failed there.
+  test: { exclude: [...configDefaults.exclude, 'e2e/**', '**/worktrees/**'] },
 });
