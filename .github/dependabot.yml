@@ -1,0 +1,45 @@
+# Weekly update PRs, grouped so they come as a handful rather than one per package. No checks run on them: the
+# Deploy workflow runs on pushes to main, so merging one is what tests it, and the tests there still gate the
+# deploy.
+version: 2
+updates:
+  # Every action in .github/workflows is pinned to a commit SHA with its release in a trailing comment, and a
+  # pin never moves on its own. Dependabot proposes the newer SHA and rewrites the comment to match.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # Its types follow the Node the site builds and tests with (20, in deploy.yml), not the newest Node.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    # A package goes in the first group it matches. Minor and patch releases come as two PRs: one for what the
+    # site ships (dependencies), one for the tools (devDependencies). Major releases are migrations, so they come
+    # apart from those, where one that breaks can't hold up the rest, and grouped too, because some packages only
+    # move together (react and react-dom, @mantine/core and @mantine/hooks, vite and vitest).
+    #
+    # Known and waiting (December 2026): Vite 5.4 and the esbuild 0.21 inside it are behind on dev-server
+    # advisories. esbuild's lets any website read responses from `npm run dev`; Vite's let files outside its
+    # server.fs limits be served. They reach only the dev server, not the built site. The fix is a Vite major,
+    # which comes in the dev-major PR along with Vitest, which has to move with it.
+    groups:
+      runtime:
+        dependency-type: production
+        update-types: [minor, patch]
+      dev:
+        dependency-type: development
+        update-types: [minor, patch]
+      runtime-major:
+        dependency-type: production
+        update-types: [major]
+      dev-major:
+        dependency-type: development
+        update-types: [major]
