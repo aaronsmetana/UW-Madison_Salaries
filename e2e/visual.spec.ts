@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import { afterReveal } from './reveal';
 
@@ -179,14 +180,37 @@ const CHARTS = (page: Page) => [page.locator('.recharts-wrapper'), page.locator(
 const PINNED_BUILD = '2026-09-04T12:00:00.000Z'; // renders as "Sep 4, 2026" — the date the committed baselines were captured with
 
 /**
- * And pin the release as new. Every page's header says "New" for the 30 days after the newest release
- * went up (`published`, from data/releases.json) and not after, so without this every baseline would
- * change on the 31st day with no change to the code. Pinned the same way as the build: the newest
- * snapshot's `published` rewritten to today, which keeps the page's own clock real.
+ * And pin today. Every page's header says "New" for the 30 days after the newest release went up (`published`, from
+ * data/releases.json; src/lib/release.ts) and not after, and the raise case prints the day it was made — so without a
+ * pin, baselines change on the calendar with no change to the code. The page's clock is a week after the newest
+ * release went up, read from the summary.json the page loads, so "New" is lit in every shot and today moves only with
+ * a release, which re-baselines anyway.
+ *
+ * Only `Date` is replaced (`new Date()` and `Date.now()`; a date given as an argument is read as usual): timers and
+ * `performance.now()` keep the real clock, so DuckDB, the reveals and `settle` load as they otherwise would. Not
+ * `page.clock.setFixedTime`, which also swaps in Playwright's own timers: under it the full page's focus trap moved
+ * focus to its Exit button seconds late, after the test had typed into the bar, which shut the bar's list and failed
+ * both full-page searches.
+ *
+ * This used to be two pins: the release's `published` rewritten to the real today (which kept "New" lit and every
+ * other reader of the date on the real clock), and `setFixedTime` for the raise case alone.
  */
-const TODAY = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+const NEWEST = (JSON.parse(readFileSync(new URL('../public/data/summary.json', import.meta.url), 'utf8')) as {
+  snapshots: Array<{ date: string; published?: string | null }>;
+}).snapshots.at(-1)!;
+const PINNED_NOW = new Date(Date.parse(`${(NEWEST.published || NEWEST.date).slice(0, 10)}T12:00:00`) + 7 * 86_400_000);
+
+const PIN_DATE = `(() => {
+  const Real = Date, now = ${PINNED_NOW.getTime()};
+  class Pinned extends Real {
+    constructor(...a) { super(...(a.length ? a : [now])); }
+    static now() { return now; }
+  }
+  globalThis.Date = Pinned;
+})();`;
 
 test.beforeEach(async ({ page }) => {
+  await page.addInitScript({ content: PIN_DATE });
   // Both artifacts carry the stamp, and /data prints the manifest's twice as raw ISO slices
   // (`DataHealth.tsx`) rather than through `fmtDate` — so pinning only `summary.json` leaves that
   // page moving. Measured: 5,000 differing pixels on /data, all in its snapshots table.
@@ -204,10 +228,6 @@ test.beforeEach(async ({ page }) => {
       try {
         const json = JSON.parse(body);
         pinned = { ...json, generated_at: PINNED_BUILD };
-        if (artifact === 'summary.json' && Array.isArray(json.snapshots)) {
-          (pinned as { snapshots: unknown[] }).snapshots = json.snapshots.map((snap: object, i: number, all: object[]) =>
-            (i === all.length - 1 ? { ...snap, published: TODAY } : snap));
-        }
       } catch {
         return route.fulfill({ response });
       }
@@ -443,11 +463,9 @@ test('visual: raises in one department', async ({ page }) => {
 });
 
 test('visual: reports with a subject', async ({ page }) => {
-  // The report prints the day it was generated (`fmtDate(new Date())` in Reports.tsx), so without a
-  // fixed clock this baseline went stale on its own: it failed on Sep 10 with no code change, when a
-  // second digit reflowed the provenance line. `setFixedTime` pins only Date; timers still run, so
-  // DuckDB and the page load exactly as they otherwise would.
-  await page.clock.setFixedTime(new Date('2026-09-10T12:00:00'));
+  // The report prints the day it was generated (`fmtDate(new Date())` in Reports.tsx): the day PINNED_NOW
+  // sets. Unpinned, this baseline went stale on its own — it failed on Sep 10 with no code change, when a
+  // second digit reflowed the provenance line.
   await page.goto('./raise-case?type=comparison');
   const search = page.getByPlaceholder('Search yourself by name to begin…');
   await expect(search).toBeVisible({ timeout: 60_000 });
