@@ -9,11 +9,17 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# A job may read the repository and no more, unless it says otherwise below. build and e2e run `npm ci`, and
+# with it every dependency's code, so neither can publish the site: only deploy, which runs no npm code, can.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
+# One run at a time, and a newer push cancels the run in progress. GitHub's Pages starter says `false`, so a
+# deployment is never cut off, but its runs are nearly all deploy. Ours are nearly all browser suite (deploy is
+# the last minute or so of 25 to 45), and the newer commit holds everything the older one did, so letting the
+# older run finish would only hold the newer one back. A cancel that lands in deploy is clean: deploy-pages
+# cancels its pending deployment on the way out, and the site stays on the last one that finished. The cost:
+# while pushes keep coming less than a run apart, nothing deploys until they stop.
 concurrency:
   group: pages
   cancel-in-progress: true
@@ -21,6 +27,12 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # A job's own permissions replace the workflow's, so contents: read is said again. configure-pages reads the
+    # site's Pages settings, which fails the run here, minutes in, rather than after the browser suite, if Pages
+    # is not set to deploy from Actions. upload-pages-artifact needs nothing: it only uploads an artifact.
+    permissions:
+      contents: read
+      pages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -119,6 +131,12 @@ jobs:
   deploy:
     needs: [build, e2e]
     runs-on: ubuntu-latest
+    # The one job that can publish the site, with exactly what deploy-pages asks for: pages: write to create the
+    # deployment, and id-token: write for the token that proves which workflow and branch it came from. It
+    # checks nothing out, so it has no contents: read either.
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -126,8 +144,9 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 # Actions are pinned to commit SHAs, not tags. A tag is mutable: whoever controls the action's repo
-# can repoint a tag at new code, and this workflow runs with a token that can publish the site. The
-# trailing comment records which release each SHA was, so these stay legible when you come to bump
-# them — resolve a new one with:
+# can repoint a tag at new code, and here that code would build the site, or, in deploy, hold a token
+# that can publish it. The trailing comment records which release each SHA was, so these stay legible
+# when you come to bump them. Dependabot (.github/dependabot.yml) proposes the bumps weekly and rewrites
+# the comments to match; to resolve one by hand:
 #   curl -sS https://api.github.com/repos/actions/checkout/commits/v7.0.1
 # Every one runs on Node 24: the Node 20 releases were being forced onto it with a deprecation warning.
