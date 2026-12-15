@@ -11,7 +11,8 @@ const month = (label?: string) => label?.replace(/\s*\((?:Pre|Post)-TTC\)/, '');
 
 /**
  * App-wide footer: where the data is from, the snapshots it spans, who obtained the records and who built the
- * site, and the source. The last thing on every page (AppShell), so this context doesn't rely on a visitor
+ * site, and the source. The builder's line says the site is independent, not the union's or the university's: the
+ * About page said so, but the footer is what every page shows, and a union's name beside a builder's read as theirs. The last thing on every page (AppShell), so this context doesn't rely on a visitor
  * finding About the data.
  *
  * The span ("11 snapshots, Nov 2021 – Sep 2026"), not the build date: "data generated Sep 29, 2026"
@@ -36,7 +37,7 @@ export function Footer() {
       <Text size="xs" c="dimmed">
         Records obtained via open-records requests by{' '}
         <Anchor href="https://ufas223.org/" target="_blank" rel="noopener noreferrer" c="dimmed" underline="always" inherit>UFAS Local 223</Anchor>
-        {' · '}Built by Aaron Smetana{' · '}
+        {' · '}An independent project by Aaron Smetana, not affiliated with UFAS or UW–Madison{' · '}
         <Anchor href={REPO_URL} target="_blank" rel="noopener noreferrer" c="dimmed" underline="always" inherit className="footer-source">
           <IconBrandGithub size={ICON.compact} aria-hidden style={{ verticalAlign: '-2px', marginRight: 4 }} />
           Source on GitHub

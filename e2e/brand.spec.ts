@@ -43,7 +43,7 @@ test('every page carries the dot mark beside a one-line name, and the header hol
     // The credit went to the footer: the header is the mark, the name, the destinations, the search (on every
     // page but Home, whose search box is the page: G5) and the theme.
     await expect(header, `${route}: the credit is back in the header`).not.toContainText('UFAS');
-    await expect(header, route).not.toContainText('Built by');
+    await expect(header, route).not.toContainText('Aaron Smetana');
     await expect(header.getByRole('button').locator('visible=true'), `${route}: the header holds another control`).toHaveCount(route === './' ? 1 : 2);
   }
 });
@@ -59,12 +59,12 @@ test('the phone menu carries the same mark', async ({ page }) => {
 
 /** Who obtained the records and who built the site, at the foot of every page (every word at every width:
  *  topnav.spec). */
-test('the footer credits UFAS Local 223 and the builder, and links the source', async ({ page }) => {
+test('the footer credits UFAS Local 223, says the site is an independent one by its builder, and links the source', async ({ page }) => {
   await page.goto('./data');
   const foot = page.locator('.app-footer');
   await expect(foot).toContainText('Records obtained via open-records requests by UFAS Local 223', { timeout: 60_000 });
   await expect(foot.getByRole('link', { name: 'UFAS Local 223' })).toHaveAttribute('href', 'https://ufas223.org/');
-  await expect(foot).toContainText('Built by Aaron Smetana');
+  await expect(foot).toContainText('An independent project by Aaron Smetana, not affiliated with UFAS or UW–Madison');
   await expect(foot.getByRole('link', { name: 'Source on GitHub' })).toHaveAttribute('href', /github\.com/);
 });
 

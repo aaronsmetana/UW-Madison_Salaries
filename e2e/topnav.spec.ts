@@ -141,7 +141,7 @@ test('the footer is the page\'s last thing: it covers nothing, and sits at the b
     await page.setViewportSize({ width, height: 800 });
     await page.goto('./data');
     await expect(foot, `${width}px`).toContainText('UFAS Local 223', { timeout: 60_000 });
-    await expect(foot, `${width}px`).toContainText('Built by Aaron Smetana');
+    await expect(foot, `${width}px`).toContainText('An independent project by Aaron Smetana, not affiliated with UFAS or UW–Madison');
     await expect(foot.getByRole('link', { name: 'Source on GitHub' }), `${width}px`).toBeVisible();
     await expect(foot.getByRole('link', { name: 'About the data' }), `${width}px`).toBeVisible();
   }
