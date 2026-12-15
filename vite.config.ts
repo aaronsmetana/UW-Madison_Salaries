@@ -135,7 +135,7 @@ export default defineConfig({
         name: 'UW–Madison Salaries',
         short_name: 'UW Salaries',
         description: 'Search, compare, and explore public-record salary data across UW–Madison.',
-        theme_color: '#145F72',
+        theme_color: '#296434',
         background_color: '#08090b', // the dark canvas (--base in app.css), so the splash matches the app
         display: 'standalone',
         icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],

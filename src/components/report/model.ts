@@ -7,7 +7,7 @@ import { POLICY } from './sources';
 import type { ScatterPoint } from '../TenurePayScatter';
 
 // ── Palette (mirrors the brief's strict three-color rule) ──
-export const CAND = 'var(--mantine-color-accent-6)'; // candidate / subject — teal accent
+export const CAND = 'var(--mantine-color-person-6)'; // candidate / subject — a person's teal (theme.ts `person`)
 export const PEER = 'var(--mantine-color-gray-5)'; //  peers — neutral gray
 
 // ── Cohort lenses ──

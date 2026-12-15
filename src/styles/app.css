@@ -121,26 +121,27 @@
      else, which on the dark card inverted the hierarchy: others read at 7.3:1 and the subject at
      3.9. Now the subject is always loudest (>=4.5:1), a same-school peer is a mark you can find
      (>=3:1, and 3.9 at the dots' 0.9 opacity), everyone else is context (1.5-2.5:1), and a trend
-     line clears 3:1. Light: 5.87 / 3.47 / 2.07 / 3.32. A same-school peer wears the accent a step quieter than
+     line clears 3:1. Light: 5.87 / 3.47 / 2.07 / 3.32. Each reads the person ramp (theme.ts: teal, not the moss
+     accent, so a person never reads as a rise). A same-school peer wears the person's teal a step quieter than
      the person (whose dot also carries a pip, a name and a guide): a category, so not green, which is success
      here, nor blue or orange, a change's direction (G11). A darker grey was tried and was lost in a dense
      ribbon on the dark card. */
-  --mark-self: var(--mantine-color-accent-7);
-  --mark-peer-same-school: var(--mantine-color-accent-5);
+  --mark-self: var(--mantine-color-person-7);
+  --mark-peer-same-school: var(--mantine-color-person-5);
   /* A person's own line over time and the reference beside it (P26): the person louder than the title's median in
      both schemes. Dark had the person's line a dim teal (accent-6) under a near-white median. */
-  --trend-self: var(--mantine-color-accent-6);
+  --trend-self: var(--mantine-color-person-6);
   --trend-ref: var(--mantine-color-gray-5);
   --mark-peer: #aab2b8;
   /* Each dot's 1px edge (ChartDot): the population's at 3.8:1, so every person is a mark a reader can see
      while their fill stays quiet (2.2:1); same school's a step deeper than its fill. */
   --mark-peer-edge: #7a848b;
-  --mark-peer-same-school-edge: var(--mantine-color-accent-6);
+  --mark-peer-same-school-edge: var(--mantine-color-person-6);
   /* A change's direction as a mark (a bar, a square): up green, down deep red, 3.2:1 and 4.7:1 on the card
      (theme.ts). */
   --mark-up: var(--mantine-color-up-6);
   --mark-down: var(--mantine-color-down-6);
-  /* Words on the person's own colour (their name's pill): white on accent-7, 7.2:1. */
+  /* Words on the person's own colour (their name's pill): white on person-7, 7.2:1. */
   --mark-self-on: #ffffff;
   /* The inverse of the page, for what a pointer calls up over a chart (a readout): ink with white words. */
   /* The landing strata (mockup 3a): a filter's faded squares, a search's own, and the lens's glass. */
@@ -207,12 +208,12 @@
      pairing now is 4.19, lane 3 on a hovered row. The letter on a filled station is text on the lane
      colour, so it has its own ink (`--lane-ink`) and its own bar of 4.5:1.
 
-     On a near-white row with a hover state, every grey that passes is darker than lane 1's teal, so a
+     On a near-white row with a hover state, every grey that passes is darker than lane 1's accent, so a
      lighter "minor" lane is not available at all. gray-9 separated best from its neighbours (2.47)
      and was tried first; rendered, lane B became a near-black line that dominated the two-lane page —
      95.8% of split snapshots — and read as a table rule rather than an appointment. gray-7 reads as a
      peer track beside the first, at the cost of adjacent separation (1.39). That is accepted because
-     identity here never rests on colour: the slot and the letter carry it, and teal/grey is the only
+     identity here never rests on colour: the slot and the letter carry it, and accent/grey is the only
      hue pair the up/warn/down ramp leaves free. */
   --lane-1: var(--mantine-color-accent-7);
   --lane-2: var(--mantine-color-gray-7);
@@ -221,7 +222,7 @@
   /* The letter on a filled station, which sits on the lane colour itself. White clears 4.5:1 on all
      four light lanes; the lowest is lane 3 (accent-6) at 4.66. */
   --lane-ink: #fff;
-  --series-accent: #145f72; /* CHART_SERIES slot 1 (brand accent) — see src/lib/chartStyle.ts */
+  --series-accent: #296434; /* CHART_SERIES slot 1 (brand accent) — see src/lib/chartStyle.ts */
 
   /* Elevation ramp (light): a near-neutral paper canvas, white cards, white overlays.
      The last of the blue is gone — #eef1f5 then #f3f4f5 were both cool greys tinting every neutral on
@@ -276,7 +277,7 @@
      whiter, in light mode: white over a white plot composites to nothing (dE 0.00). It once also lit
      the face of every chart card, as a broad bloom; that went, and the plot area took a faint surface
      of its own instead (`--plot-surface`). */
-  --chart-sheen: rgba(20, 95, 114, 0.14);
+  --chart-sheen: rgba(41, 100, 52, 0.14);
 
   /* Shared by the open search input and the menu it projects, so the two read as one card. It had
      been the same literal typed into three files — app.css, SearchBox.tsx and lib/selectProps.ts —
@@ -286,9 +287,11 @@
   /* Semantic text colours. These exist because five separate per-theme shade overrides had grown in
      this file to work around Mantine resolving shade 7 at ~2.4-4.4:1 on our surfaces. One token per
      meaning, corrected once, instead of one class per component. */
-  /* The redesign's teal, accent-7 (#145f72), is 7.2:1 on white and 5.9:1 on its own pill ground (accent-1), so
-     a link and a teal word are one ink now. It was accent-8 while accent-7 was the lighter #0e6e83. */
+  /* The accent's shade 7 (moss, #296434) is 7.1:1 on white and 5.9:1 on its own pill ground (accent-1), so a link
+     and an accent word are one ink. */
   --text-accent: var(--mantine-color-accent-7);
+  /* A person's name or figure on a chart, in the person ramp's teal (theme.ts), as their mark is: 7.2:1 on white. */
+  --text-person: var(--mantine-color-person-7);
   /* A caution that is not an error (a snapshot's note, a flagged identity): amber ink on a pale amber, 5.9:1. */
   --caution-ink: #8a5a00;
   --caution-bg: #fdf8ec;
@@ -367,8 +370,7 @@ body {
 :root[data-mantine-color-scheme='dark'] {
   /* One base and one lift, rather than four unrelated hex greys. Each surface is the canvas with a
      little more light on it, so the steps stay in proportion and moving the base moves all of them.
-     `--lift` is a cool white, not pure white, so every step keeps the blue-teal cast that lets the
-     ramp sit under the marine accent rather than fight it.
+     `--lift` is a cool white, not pure white, so every step keeps a faint cool cast.
 
      These resolve OPAQUE on purpose. A literal rgba() surface would break three things this file has
      already fixed: a Paper nested in a Card (Compare's three add-blocks, ReportBrief's note panel)
@@ -433,6 +435,7 @@ body {
   --mantine-shadow-lg: 0 10px 34px rgba(0, 0, 0, 0.68), 0 2px 6px rgba(0, 0, 0, 0.5);
 
   --text-accent: var(--mantine-color-accent-4);
+  --text-person: var(--mantine-color-person-4);
   --caution-ink: #e8b85c;
   --caution-bg: rgba(232, 184, 92, 0.1);
   --chip-tint: var(--mantine-color-accent-9);
@@ -442,7 +445,7 @@ body {
   --snap-median: var(--mantine-color-accent-6);
   /* 6.0:1 on the card, a step under dimmed's 10.2. */
   --text-faint: #8d969c;
-  /* The mark's teal over the card, as the light tints are over white: accent-4 text reads 6.3:1 and 5.0:1. */
+  /* The accent over the card, as the light tints are over white: accent-4 text reads 6.3:1 and 5.0:1. */
   --tint-accent: color-mix(in srgb, var(--mantine-color-accent-5) 14%, var(--surface));
   --tint-accent-strong: color-mix(in srgb, var(--mantine-color-accent-5) 28%, var(--surface));
   --hover-bg: var(--surface-raised);
@@ -465,7 +468,7 @@ body {
   --mantine-color-text: #e8eaed;
   --mantine-color-dimmed: #c1c2c5;
 
-  /* Lane rails, re-picked for a #141619 card: the light set's deep teal and near-black both vanish
+  /* Lane rails, re-picked for a #141619 card: the light set's deep accent and near-black both vanish
      against it, so each moves up its ramp until it reads as a mark rather than a smudge. */
   --lane-1: var(--mantine-color-accent-5);
   --lane-2: var(--mantine-color-gray-5);
@@ -480,16 +483,16 @@ body {
      text but is a chart fill, and is relieved by the histogram's tooltip and its data table. */
   --bar: var(--mantine-color-gray-6);
   --bar-ink: var(--base);
-  --series-accent: #4f93a4;
+  --series-accent: #5e9866;
   /* Chart marks on the #141619 card: 5.22 / 3.5 / 2.22 / 5.46 (see :root). */
-  --mark-self: var(--mantine-color-accent-5);
-  --mark-peer-same-school: var(--mantine-color-accent-6);
-  --trend-self: var(--mantine-color-accent-4);
+  --mark-self: var(--mantine-color-person-5);
+  --mark-peer-same-school: var(--mantine-color-person-6);
+  --trend-self: var(--mantine-color-person-4);
   --trend-ref: var(--mantine-color-gray-6);
   --mark-peer: #4a5056;
   /* 3.8:1 and 6.5:1 on the card: an edge goes lighter on a dark ground, as a light one goes darker. */
   --mark-peer-edge: #6c747b;
-  --mark-peer-same-school-edge: var(--mantine-color-accent-4);
+  --mark-peer-same-school-edge: var(--mantine-color-person-4);
   /* On the card: 7.0:1 and 6.2:1. */
   --mark-up: var(--mantine-color-up-5);
   --mark-down: var(--mantine-color-down-4);
@@ -667,7 +670,7 @@ html[data-tray] .app-footer { padding-bottom: calc(var(--mantine-spacing-md) + v
 
 /* Every link keeps its underline (theme.ts: WCAG 1.4.1 — in a sentence, colour alone does not say
    "link"), but a quieter one: a pixel, clear of the descenders, in part of the link's own colour, and
-   the full colour under a pointer or the keyboard. A full-strength rule under every teal word is what
+   the full colour under a pointer or the keyboard. A full-strength rule under every accent word is what
    made pages read as dated. A glossary term keeps its dotted underline, so the two stay apart. */
 .mantine-Anchor-root[data-underline='always'] {
   text-decoration-thickness: 1px;
@@ -863,7 +866,7 @@ path.recharts-tooltip-cursor {
   white-space: nowrap;
 }
 .chart-value-pill {
-  background: var(--mantine-color-accent-7);
+  background: var(--mantine-color-person-7);
   color: var(--mantine-color-white);
   font-size: 11px;
   font-weight: 600;
@@ -871,8 +874,8 @@ path.recharts-tooltip-cursor {
   padding: 3px 7px;
   border-radius: 999px;
   white-space: nowrap;
-  /* Unlike every card in the app, this chip is accent-coloured, so a white specular has somewhere to
-     go: 14% white over accent-7 measures dE 8.17 — strong, because this is a 1px line on a 17px chip,
+  /* Unlike every card in the app, this chip is coloured (the person's teal), so a white specular has somewhere to
+     go: 14% white over person-7 measures dE 8.17 — strong, because this is a 1px line on a 17px chip,
      where the eye integrates almost no area. The shadow was a literal that bypassed the scale, which
      meant it stayed dark-ink-on-dark after the dark elevation fix. */
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), var(--mantine-shadow-md);
@@ -1540,14 +1543,16 @@ p.mantine-Text-root[style*='text-align: right'] { margin-left: auto; }
 .stat-cell {
   display: block;
   min-width: 0;
-  padding: 20px 24px;
+  /* The spacing scale's steps (12 by 16 now, compact), not pixels of its own: it was 20 by 24, and stayed so when the
+     scale tightened. */
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-lg);
   box-shadow: -1px 0 0 var(--hairline-soft), 0 -1px 0 var(--hairline-soft);
 }
 /* Inside a card the row has the card's padding round it already: its cells' words line up with the card's
    (the row reaches into that padding by a cell's own, and clips the first column's divider there). */
 .stat-row-flush { margin-inline: -16px; }
 .stat-row-flush .stat-cell { padding: 12px 16px; }
-@media (max-width: 47.99em) { .stat-cell { padding: 16px; } }
+@media (max-width: 47.99em) { .stat-cell { padding: var(--mantine-spacing-md); } }
 /* A row of figures to scroll sideways on a phone (D6, Divisions): three tiles stacked filled a screen and a half
    before the tabs. Each a snap stop, most of the width, so the next shows at the edge and says there is more. */
 @media (max-width: 47.99em) {
@@ -3246,16 +3251,16 @@ html.hero-full-open, html.hero-full-open body { overflow: hidden; }
   overflow: hidden;
   text-overflow: ellipsis;
   text-align: center;
-  color: var(--text-accent);
+  color: var(--text-person);
   background: color-mix(in srgb, var(--mantine-color-body) 86%, transparent);
-  border: 1px solid color-mix(in srgb, var(--mantine-color-accent-7) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--mantine-color-person-7) 55%, transparent);
   box-shadow: var(--mantine-shadow-xs);
   backdrop-filter: blur(3px);
 }
 .hero-found-label[data-active='on'] {
   color: var(--mantine-color-white);
-  background: var(--mantine-color-accent-7);
-  border-color: var(--mantine-color-accent-7);
+  background: var(--mantine-color-person-7);
+  border-color: var(--mantine-color-person-7);
   font-weight: 700;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), var(--mantine-shadow-md);
 }

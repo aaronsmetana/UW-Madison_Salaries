@@ -58,7 +58,7 @@ cols.forEach((n, c) => {
   const k = Math.round(n / perDot);
   for (let j = 0; j < k; j++) {
     const lit = c === medCol && j === Math.floor(k / 2);
-    field += `<circle cx="${(DOT.x0 + c * DOT.gap).toFixed(1)}" cy="${DOT.floor - j * 9}" r="${lit ? DOT.r + 1 : DOT.r}" fill="${lit ? mark.litInk : '#5FB3C4'}" fill-opacity="${lit ? 1 : 0.55}"/>`;
+    field += `<circle cx="${(DOT.x0 + c * DOT.gap).toFixed(1)}" cy="${DOT.floor - j * 9}" r="${lit ? DOT.r + 1 : DOT.r}" fill="${lit ? mark.litInk : '#88B38C'}" fill-opacity="${lit ? 1 : 0.55}"/>`;
   }
 });
 
@@ -66,12 +66,12 @@ const font = readFileSync(at('public/fonts/hanken-grotesk-latin.woff2')).toStrin
 const card = `<!doctype html><html><head><meta charset="utf-8"><style>
 @font-face { font-family: 'Hanken Grotesk'; font-weight: 400 900; src: url(data:font/woff2;base64,${font}) format('woff2'); }
 html, body { margin: 0; }
-body { width: 1200px; height: 630px; background: #0B1519; color: #F4F7F8; font-family: 'Hanken Grotesk', sans-serif; position: relative; overflow: hidden; }
+body { width: 1200px; height: 630px; background: #0B130F; color: #F4F7F8; font-family: 'Hanken Grotesk', sans-serif; position: relative; overflow: hidden; }
 .mark { position: absolute; left: 96px; top: 92px; }
 .name { position: absolute; left: 96px; top: 206px; font-size: 84px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.02; }
-.name span { color: #5FB3C4; }
+.name span { color: #88B38C; }
 .lead { position: absolute; left: 96px; top: 408px; width: 470px; font-size: 30px; line-height: 1.3; color: #C3CED3; }
-.url { position: absolute; left: 96px; top: 514px; font-size: 22px; font-weight: 600; color: #E6ECEE; padding: 10px 20px; border: 1.5px solid #2A3C43; border-radius: 999px; }
+.url { position: absolute; left: 96px; top: 514px; font-size: 22px; font-weight: 600; color: #E6ECEE; padding: 10px 20px; border: 1.5px solid #2A3B30; border-radius: 999px; }
 .field { position: absolute; left: 0; top: 0; }
 </style></head><body>
 <svg class="field" width="1200" height="630" viewBox="0 0 1200 630">${field}</svg>

@@ -547,7 +547,7 @@ export function ReportBrief({ model, hovered, onHover, onPoolCsv }: {
                     return <ChartTooltip label={fmtHistTick(String((payload[0].payload as { date: string }).date))} rows={tRows} />;
                   }} />
                   <Line type="linear" dataKey="med" name="Title median" stroke="var(--mantine-color-gray-5)" strokeWidth={2} strokeDasharray="6 4" dot={false} connectNulls isAnimationActive={false} />
-                  <Line type="linear" dataKey="pay" name={subjectFirst} stroke="var(--mantine-color-accent-6)" strokeWidth={2} dot connectNulls isAnimationActive={false} />
+                  <Line type="linear" dataKey="pay" name={subjectFirst} stroke="var(--mantine-color-person-6)" strokeWidth={2} dot connectNulls isAnimationActive={false} />
                   {/* Each line named where it ends, as every line chart in the app is — this one kept a
                       hand-drawn legend under the plot after the others lost theirs. */}
                   <Customized
@@ -583,7 +583,7 @@ export function ReportBrief({ model, hovered, onHover, onPoolCsv }: {
                           style={{
                             width: '100%', maxWidth: 22,
                             height: d.n ? `${Math.max(3, (d.n / raiseDistMax) * 70)}px` : 0,
-                            background: d.bucket === raiseCycle.subjectBucket ? 'var(--mantine-color-accent-6)' : 'var(--mantine-color-gray-4)',
+                            background: d.bucket === raiseCycle.subjectBucket ? 'var(--mantine-color-person-6)' : 'var(--mantine-color-gray-4)',
                             borderRadius: '3px 3px 0 0',
                           }}
                         />

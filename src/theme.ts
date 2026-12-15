@@ -1,9 +1,23 @@
 import { createTheme, type MantineColorsTuple } from '@mantine/core';
 
-// ── Marine-teal accent (the single app accent). Anchored on the person-page redesign's teal: shade 7 is its
-// brand, link and "this person" #145F72 (7.2:1 on white), 6 its secondary #22778E, and 0 and 1 its tint and
-// pill grounds #EDF7FB and #D7ECF4. 4 and 5 are dark mode's text and marks, measured there, and unchanged. ──
+// ── Moss accent (the single app accent; the user's pick over marine teal, 2026-12-14). Each shade sits at the
+// teal ramp's own OKLCH lightness, at the moss hue (148°), so every contrast the teal was measured for still
+// holds: shade 7 is the brand, link and "this person" #296434 (7.1:1 on white, 5.9:1 on its pill ground), 6 the
+// secondary #387D45 (white text 5.0:1, so dark mode's filled buttons), 0 and 1 the tint and pill grounds, and
+// 4 and 5 dark mode's text and marks (7.7:1 and 5.3:1 on the dark card). Moss stays 11° of hue and a long step of
+// lightness off the green of a rise (`up`), and a change always carries its sign, so the two never rest on hue. ──
 const accent: MantineColorsTuple = [
+  '#eff8f0', '#dceddd', '#c3dbc5', '#b1cbb3', '#88b38c',
+  '#5e9866', '#387d45', '#296434', '#225a2d', '#184320',
+];
+
+// ── A person's colour in a chart: the marine teal the accent was before moss (the user's call, 2026-12-14). A rise is
+// green, and a moss "this person" or same-school dot sat 2.5 ΔE from a rise's mark to a reader with protanopia or
+// deuteranopia (direction.spec wants 20; no green accent clears it, olive included). The teal stands 34 to 44 off
+// both. So the interface wears the moss and a chart draws people in teal: the person (shade 7 light, 5 dark), their
+// same-school peers a step quieter, their line over time, their target, and a found name on the landing graph. Each
+// chart-mark token in app.css (`--mark-self` and its family) reads this ramp. ──
+const person: MantineColorsTuple = [
   '#edf7fb', '#d7ecf4', '#bcd9e3', '#a9c9d2', '#7eafbc',
   '#4f93a4', '#22778e', '#145f72', '#0a5567', '#073f4d',
 ];
@@ -28,10 +42,10 @@ const down: MantineColorsTuple = [
   '#d85a36', '#c64a22', '#b3400d', '#93340b', '#732808',
 ];
 
-// Refined marine-teal accent (deliberately NOT UW Badger red — this is a personal tool), green/red direction,
+// Moss accent (deliberately NOT UW Badger red — this is a personal tool), green/red direction,
 // cool-grey neutrals, rounded cards, soft shadows, Hanken Grotesk type.
 export const theme = createTheme({
-  colors: { accent, pos, up, down },
+  colors: { accent, person, pos, up, down },
   primaryColor: 'accent',
   // The app's ink (app.css `--mantine-color-text`), for anything that asks Mantine for "black".
   black: '#16191d',
@@ -119,12 +133,15 @@ export const theme = createTheme({
   // a check box), 10 for a control or a panel inside a card (`md` the same step, for the panels that ask for
   // it), 14 for a card, and the pill. The redesign drew 14, 12, 10, 8, 7, 6 and 5; each folds to its nearest.
   radius: { xs: '6px', sm: '10px', md: '10px', lg: '14px', xl: '999px' },
+  // Compact (the user's pick, 2026-12-14): every gap, margin and padding that names a step is about a fifth tighter
+  // than Mantine's 10/12/16/20/32, in one place, so the whole app tightens by one rule. Type sizes are untouched.
+  spacing: { xs: '0.5rem', sm: '0.625rem', md: '0.75rem', lg: '1rem', xl: '1.5rem' },
   components: {
     Card: { defaultProps: { radius: 'lg', withBorder: true, padding: 'lg' } },
     // One table look everywhere: a hairline between rows (no zebra: a stripe read as a mark, and a row's own
     // shading — the subject's, a noted one — had to compete with it), the pointer's grey under a row, and
-    // comfortable row spacing. The rules and the head's ground are app.css's.
-    Table: { defaultProps: { striped: false, highlightOnHover: true, verticalSpacing: 'sm' } },
+    // compact row spacing (8px, the density pick). The rules and the head's ground are app.css's.
+    Table: { defaultProps: { striped: false, highlightOnHover: true, verticalSpacing: 'xs' } },
     // Badges read as sentence case by default (the app's convention); a true status label that should
     // shout re-adds tt="uppercase" explicitly at the call site.
     Badge: { defaultProps: { tt: 'none' } },

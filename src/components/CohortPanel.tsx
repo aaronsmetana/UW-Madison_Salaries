@@ -263,7 +263,7 @@ export function CohortPanel() {
           unit="hire-year cohorts"
           period={latest?.label ? `as of ${latest.label}` : undefined}
           about={<>
-            Each bar is one hire-year cohort: teal = share still present in the latest snapshot ({latest?.label}),
+            Each bar is one hire-year cohort: green = share still present in the latest snapshot ({latest?.label}),
             grey = share since gone. The data begins in {firstMonth}, so only people hired after it are seen from the
             start; "Here in {firstMonth}" follows those already employed then, by hire year. The most recent cohorts
             have had little time to leave.

@@ -104,10 +104,10 @@ function TitleChangeDot({ cx, cy }: { cx?: number; cy?: number }) {
   const s = 6;
   return (
     <g>
-      <circle className="title-change-halo" cx={cx} cy={cy} r={MARK_HALO} fill="var(--mantine-color-accent-6)" opacity={0.15} />
+      <circle className="title-change-halo" cx={cx} cy={cy} r={MARK_HALO} fill="var(--mantine-color-person-6)" opacity={0.15} />
       <path
         d={`M${cx},${cy - s} L${cx + s},${cy} L${cx},${cy + s} L${cx - s},${cy} Z`}
-        fill="var(--mantine-color-accent-7)"
+        fill="var(--mantine-color-person-7)"
         stroke="var(--mantine-color-body)"
         strokeWidth={1.5}
       />
@@ -115,13 +115,13 @@ function TitleChangeDot({ cx, cy }: { cx?: number; cy?: number }) {
   );
 }
 
-/** Hover marker for the primary line: an accent dot with a soft halo. */
+/** Hover marker for the person's line: a dot in their teal (theme.ts `person`) with a soft halo. */
 function ActiveDot({ cx, cy }: { cx?: number; cy?: number }) {
   if (cx == null || cy == null) return <g />;
   return (
     <g>
-      <circle cx={cx} cy={cy} r={9} fill="var(--mantine-color-accent-6)" opacity={0.18} />
-      <circle cx={cx} cy={cy} r={5} fill="var(--mantine-color-accent-6)" stroke="var(--mantine-color-body)" strokeWidth={2} />
+      <circle cx={cx} cy={cy} r={9} fill="var(--mantine-color-person-6)" opacity={0.18} />
+      <circle cx={cx} cy={cy} r={5} fill="var(--mantine-color-person-6)" stroke="var(--mantine-color-body)" strokeWidth={2} />
     </g>
   );
 }
@@ -174,7 +174,7 @@ function TrendLegend({ hasTitleChange, hasFte, gradeBand, mode, hasTypical = fal
         'Appointment (FTE) — lower chart',
       )}
       {hasTitleChange && item(
-        <svg width={14} height={14} aria-hidden><path d="M7,1 L13,7 L7,13 L1,7 Z" fill="var(--mantine-color-accent-7)" /></svg>,
+        <svg width={14} height={14} aria-hidden><path d="M7,1 L13,7 L7,13 L1,7 Z" fill="var(--mantine-color-person-7)" /></svg>,
         'Title change',
       )}
       {hasTitleChange && item(
@@ -1605,7 +1605,7 @@ export default function Person() {
                       label={{ value: `Band max ${usd(range.max)}, held at ${latest?.snapshot_label ?? 'today'}'s value`, position: 'insideTopRight', fontSize: CHART_FONT, fill: 'var(--mantine-color-dimmed)' }}
                     />
                   )}
-                  <Line type="linear" dataKey="rate" name="Full-time rate" stroke="var(--mantine-color-accent-6)" strokeWidth={2} dot isAnimationActive={false} />
+                  <Line type="linear" dataKey="rate" name="Full-time rate" stroke="var(--mantine-color-person-6)" strokeWidth={2} dot isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
               <ChartData
@@ -1674,7 +1674,7 @@ export default function Person() {
                 yAxisId="pay"
                 x1={sp.x1}
                 x2={sp.x2}
-                fill={sp.era % 2 === 1 ? 'var(--mantine-color-accent-6)' : 'transparent'}
+                fill={sp.era % 2 === 1 ? 'var(--mantine-color-person-6)' : 'transparent'}
                 fillOpacity={0.05}
                 stroke="none"
                 ifOverflow="extendDomain"

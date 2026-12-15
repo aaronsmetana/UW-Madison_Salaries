@@ -341,14 +341,14 @@ export function PersonDashboard({ personKey, metric }: { personKey: string; metr
             {raiseCtx.typical.size > 1 && (
               <Line type="linear" className="typical-line" dataKey="typical" name="If raises had been typical" stroke="var(--guide-strong)" strokeWidth={2} strokeDasharray="2 3" dot={false} connectNulls={false} isAnimationActive={false} />
             )}
-            <Line type="linear" dataKey="salary" name={measure} stroke="var(--mantine-color-accent-6)" strokeWidth={2} dot {...chartAnim(!entrance)} />
+            <Line type="linear" dataKey="salary" name={measure} stroke="var(--mantine-color-person-6)" strokeWidth={2} dot {...chartAnim(!entrance)} />
             {breakMarks.map((b) => (
               <ReferenceLine key={`brk-${b.key}`} x={b.x} stroke="var(--mantine-color-gray-5)" strokeDasharray="2 4" className="reporting-marker" />
             ))}
             {breakMarks.length > 0 && <Customized component={<BreakLabels edge="bottom" marks={breakMarks.map((b) => ({ at: b.x, texts: b.texts }))} />} />}
             {trendData.map((t, i) =>
               i > 0 && trendEras[i] !== trendEras[i - 1] && !mainSwapped(trendData[i - 1], t) && t.salary != null ? (
-                <ReferenceDot key={`tc-${t.id}`} x={snapX(t.date, t.id)} y={t.salary} r={6} fill="var(--mantine-color-accent-7)" stroke="var(--mantine-color-body)" strokeWidth={2} />
+                <ReferenceDot key={`tc-${t.id}`} x={snapX(t.date, t.id)} y={t.salary} r={6} fill="var(--mantine-color-person-7)" stroke="var(--mantine-color-body)" strokeWidth={2} />
               ) : null
             )}
             <Customized

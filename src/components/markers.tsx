@@ -19,9 +19,9 @@ import { Group, Text } from '@mantine/core';
 export const MARK_SELF = 'var(--mark-self)';
 
 /** "This person", as LABEL TEXT. Text needs 4.5:1, which the mark colour does not clear on the dark
- *  card — so a label is not just the mark colour applied to type. Pair this with
- *  `className="accent7-text"`, which swaps to --text-accent in dark mode. */
-export const MARK_SELF_TEXT = 'var(--mantine-color-accent-7)';
+ *  card — so a label is not just the mark colour applied to type: `--text-person` is the person ramp's shade 7
+ *  on white and its shade 4 on the dark card (app.css), as the teal it is. */
+export const MARK_SELF_TEXT = 'var(--text-person)';
 
 /** Everyone else in the cohort, as DOTS. Deliberately neutral and quiet (1.5-2.5:1): the population is
  *  context, not the subject. Its bar equivalent is `--bar` in app.css, a lighter tone for the same
@@ -46,7 +46,7 @@ export const MARK_PEER_SAME_SCHOOL_EDGE = 'var(--mark-peer-same-school-edge)';
  *  white). It was green, which is a success here, not a figure (G11). Safe beside the subject's dot only
  *  because the two never take the same shape: a target is always a rule across the track. Keep it that
  *  way — if a target ever becomes a dot, it needs its own colour. */
-export const MARK_TARGET = 'var(--mantine-color-accent-5)';
+export const MARK_TARGET = 'var(--mantine-color-person-5)';
 
 /** Circle radius, in px: one size for everyone, the person included. They were drawn half again as large as
  *  their peers (a `self` radius of its own); now a pip in their dot, their label and their guides say who

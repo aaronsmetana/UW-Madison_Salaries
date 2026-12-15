@@ -544,7 +544,7 @@ export function SalaryHistogram({
                   borderTop: `7px solid ${MARK_SELF}`,
                 }}
               />
-              <Text component="span" className="accent7-text hist-pin-label" style={{ whiteSpace: 'nowrap', fontSize: CHART_FONT, lineHeight: 1, color: MARK_SELF_TEXT, display: 'block', textAlign: 'center', paddingBottom: 2 }}>
+              <Text component="span" className="hist-pin-label" style={{ whiteSpace: 'nowrap', fontSize: CHART_FONT, lineHeight: 1, color: MARK_SELF_TEXT, display: 'block', textAlign: 'center', paddingBottom: 2 }}>
                 {markerLabel}
               </Text>
             </div>
@@ -655,7 +655,6 @@ export function SalaryHistogram({
             />
             <Text
               component="span"
-              className="accent7-text"
               style={{
                 position: 'absolute',
                 top: -24,

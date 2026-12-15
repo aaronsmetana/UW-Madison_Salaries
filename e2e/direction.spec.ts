@@ -115,13 +115,13 @@ test('Standing: one neutral fill, a marker in its side of the median, and the me
   expect(Math.abs(l!.x + l!.width / 2 - (tick!.x + tick!.width / 2)), 'the median is named off its tick').toBeLessThanOrEqual(1);
 });
 
-test('a same-school peer wears the accent, quieter than the person, and no direction or success hue', async ({ page }) => {
+test('a same-school peer wears the person\'s teal, quieter than the person, and no direction or success hue', async ({ page }) => {
   await page.goto(`./person/${encodeURIComponent(AARON)}`);
   for (const scheme of ['light', 'dark'] as const) {
     await setScheme(page, scheme);
     const [same, self, up, down, ok, card] = await Promise.all(
       ['--mark-peer-same-school', '--mark-self', '--mark-up', '--mark-down', '--text-pos', '--surface'].map((v) => ink(page, v)));
-    expect(Math.abs(hue(same) - hue(self)), `${scheme}: same school is not the accent's hue`).toBeLessThanOrEqual(12);
+    expect(Math.abs(hue(same) - hue(self)), `${scheme}: same school is not the person's hue`).toBeLessThanOrEqual(12);
     expect(contrast(same, card), `${scheme}: same school outshines the person`).toBeLessThan(contrast(self, card));
     for (const [what, c] of [['up', up], ['down', down], ['success', ok]] as const) {
       expect(cvdDistance(same, c), `${scheme}: same school and ${what}`).toBeGreaterThanOrEqual(20);
