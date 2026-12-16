@@ -1631,6 +1631,11 @@ p.mantine-Text-root[style*='text-align: right'] { margin-left: auto; }
 .growth-bar-fill { display: block; height: 100%; border-radius: 3px; background: var(--bar); }
 .growth-bar-row[data-self] .growth-bar-fill { background: var(--mark-self); }
 .growth-bar-row[data-self] .growth-bar-value { color: var(--mantine-color-text); font-weight: 600; }
+/* Prices (lib/cpi) in the dash-dot every chart draws them with (chartStyle PRICES_LINE), so the bar reads as the line. */
+.growth-bar-row[data-kind='prices'] .growth-bar-fill {
+  --prices-ink: color-mix(in srgb, var(--mantine-color-dimmed) 70%, transparent);
+  background: repeating-linear-gradient(90deg, var(--prices-ink) 0 8px, transparent 8px 11px, var(--prices-ink) 11px 13px, transparent 13px 16px);
+}
 
 /* Row add buttons (Schools, Titles, Top earners, a title's people, a person's peers): quiet until
    their row is hovered or focused, so a long list isn't a wall of repeated accent buttons, and full

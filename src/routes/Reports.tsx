@@ -18,7 +18,7 @@ import { PayMeasure } from '../components/PayMeasure';
 import { usd, pct, fullName, plural, fmtToday, fmtGrade } from '../lib/format';
 import { useDocTitle } from '../lib/useDocTitle';
 import { downloadCSV } from '../lib/csv';
-import { toReal } from '../lib/cpi';
+import { realChange } from '../lib/cpi';
 import { tenureFit, TENURE_MIN_PEERS, WEAK_FIT, printedPercentile } from '../lib/stats';
 import { readPref, writePref, clearPref } from '../lib/prefs';
 import { SearchBox } from '../components/SearchBox';
@@ -608,13 +608,11 @@ export default function Reports() {
     const first = own[0];
     const last = own[own.length - 1];
     const firstYear = Number(String(first.date).slice(0, 4));
-    const lastYear = Number(String(last.date).slice(0, 4));
-    if (!firstYear || !lastYear || first.pay === last.pay) return null;
+    if (!firstYear || first.pay === last.pay) return null;
     const nominalPct = (last.pay - first.pay) / first.pay;
-    const realFirst = toReal(first.pay, firstYear);
-    const realLast = toReal(last.pay, lastYear);
-    const realPct = (realLast - realFirst) / realFirst;
-    if (!(nominalPct > 0 && realPct < 0)) return null;
+    // Prices over the same months, each snapshot's own (lib/cpi).
+    const realPct = realChange(nominalPct, String(first.date), String(last.date));
+    if (realPct == null || !(nominalPct > 0 && realPct < 0)) return null;
     return { firstYear, nominalPct, realPct };
   }, [peerHist, subjectKey]);
 

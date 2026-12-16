@@ -26,6 +26,7 @@ import { familyLabel, familySql } from '../lib/jobFamilies';
 import { REPORTING_CHANGES } from '../lib/queries';
 import { useDocTitle } from '../lib/useDocTitle';
 import { prefersReducedMotion } from '../lib/motion';
+import { priceChange } from '../lib/cpi';
 import {
   usualModesSql, usualRaises, usualCaseSql, reviewSql, titleChangesSql, accountSql, distributionSql, fmtBeyond,
   USUAL_SHARE, USUAL_MIN_N, PATTERN_MIN_N, NEAR_TITLE, AT_MINIMUM,
@@ -103,6 +104,8 @@ export default function Raises() {
   const to = toIdx > 0 ? snaps[toIdx].id : null;
   const fromLabel = snaps[fromIdx]?.label ?? '—';
   const toLabel = snaps[toIdx]?.label ?? '—';
+  // Prices over the same months, for every raise this page states between the two (lib/cpi).
+  const prices = priceChange(from, to);
 
   const school = params.get('sch');
   const filters: RaiseFilters = {
@@ -342,6 +345,14 @@ export default function Raises() {
                       <Table.Td><Text size="xs" c="dimmed">{howText(c)}</Text></Table.Td>
                     </Table.Tr>
                   ))}
+                  {/* Prices over the same months, under the raises it is read against (lib/cpi). */}
+                  {prices != null && (
+                    <Table.Tr className="raise-usual-prices" data-prices={prices}>
+                      <Table.Td><Text size="sm" c="dimmed">Prices</Text></Table.Td>
+                      <Table.Td ta="right"><Text size="sm" fw={700} c="dimmed">{fmtChange(prices)}</Text></Table.Td>
+                      <Table.Td><Text size="xs" c="dimmed">U.S. consumer prices (CPI-U), the same months</Text></Table.Td>
+                    </Table.Tr>
+                  )}
                 </Table.Tbody>
               </Table>
             </Box>
@@ -427,6 +438,7 @@ export default function Raises() {
           <RaiseDistribution
             counts={bins}
             marker={usual.campus ? { value: usual.campus.usual, label: 'usual', name: 'usual raise across campus' } : null}
+            prices={prices}
             title={`Raises${who}, ${fromLabel} → ${toLabel}`}
             sub={`People in the same job at the same FTE in both snapshots.${spans.map((c) => ` Across ${c.sinceLabel} (${c.note}, ×${c.ratio}) a raise is like for like: the pay before it is shown as ${c.sinceLabel} reports it.`).join('')}`}
             period={`${fromLabel} → ${toLabel}`}

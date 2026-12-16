@@ -23,11 +23,9 @@ import { ChartData } from '../components/ChartData';
 import { ChartTooltip } from '../components/chart/ChartTooltip';
 import { EndLabels } from '../components/chart/EndLabels';
 import { useDocTitle } from '../lib/useDocTitle';
-import { useDollarMode } from '../lib/dollars';
-import { RealBadge } from '../components/RealBadge';
 import { SearchBox } from '../components/SearchBox';
 import { ControlBar } from '../app/ControlBar';
-import { toReal, REAL_BASE_YEAR } from '../lib/cpi';
+import { priceChange, monthLabel } from '../lib/cpi';
 import { readSel, writeSel } from '../lib/share';
 import { chartAnim, useEntrance } from '../lib/motion';
 import { Sparkline } from '../components/chart/Sparkline';
@@ -94,7 +92,6 @@ export default function Compare() {
   /** Each figure here, named for the measure in force (G2). */
   const measure = METRIC_LABEL[metric];
   const [xMode, setXMode] = useState<'date' | 'tenure'>('date');
-  const [dollarMode, setDollarMode] = useDollarMode();
   // Legend mute/solo: a click dims one series (state only — the tray itself is untouched); shift-click
   // solos it (mutes everyone else), or un-solos back to "all visible" if it's already the lone survivor.
   const [mutedIds, setMutedIds] = useState<Set<string>>(new Set());
@@ -305,30 +302,8 @@ export default function Compare() {
     return { series, latest: latestByPerson };
   }, [pdata, rtrend, refs, cmpSnap]);
 
-  // Real-dollar view of the trajectory chart only (gap/standing/cadence stay nominal — those are
-  // separate cards without their own toggle). Each point converts using its own snapshot year.
-  const trajectorySeries = useMemo(() => {
-    if (dollarMode !== 'real') return series;
-    return series.map((row) => {
-      const year = Number(String(row.date).slice(0, 4)) || REAL_BASE_YEAR;
-      const out: PayRow = { label: row.label, date: row.date, x: row.x };
-      for (const k of [...persons.map((p) => p.id), ...refs.map((r) => r.key)]) {
-        const v = row[k];
-        if (typeof v === 'number') out[k] = toReal(v, year);
-        const b = row[`${k}b`];
-        if (Array.isArray(b)) out[`${k}b`] = [toReal(b[0], year), toReal(b[1], year)];
-      }
-      return out;
-    });
-  }, [series, dollarMode, persons, refs]);
-  const perPersonDisplay = useMemo(() => {
-    if (dollarMode !== 'real') return perPerson;
-    const m = new Map<string, { label: string; date: string; pay: number; tenure: number | null }[]>();
-    for (const [id, arr] of perPerson) {
-      m.set(id, arr.map((x) => ({ ...x, pay: x.pay > 0 ? toReal(x.pay, Number(String(x.date).slice(0, 4)) || REAL_BASE_YEAR) : x.pay })));
-    }
-    return m;
-  }, [perPerson, dollarMode]);
+  // Prices over the span the chart draws, first snapshot to last (lib/cpi): said under it, once for every line.
+  const spanPrices = series.length > 1 ? priceChange(String(series[0].date), String(series[series.length - 1].date)) : null;
 
   // The gap to the group's top earner, at each snapshot where everyone compared was paid (C4): where one was not, the
   // "top earner" was only whoever was there, and the line said someone led who had merely stayed.
@@ -453,11 +428,6 @@ export default function Compare() {
           <CardTitle
             right={
               <Group gap="sm" wrap="wrap">
-                <SegmentedToggle
-                  value={dollarMode}
-                  onChange={(v) => setDollarMode(v as 'nominal' | 'real')}
-                  options={[{ id: 'nominal', label: 'Nominal' }, { id: 'real', label: `${REAL_BASE_YEAR} $` }]}
-                />
                 {persons.length > 0 && (
                   <SegmentedToggle
                     value={xMode}
@@ -468,7 +438,7 @@ export default function Compare() {
               </Group>
             }
           >
-            {measure} over time{dollarMode === 'real' && <> <RealBadge /></>}
+            {measure} over time
           </CardTitle>
           {/* Loading, a block the height of the chart, its note and its footer: a spinner, the card was a third
               of its height and the cards under it dropped 333px when the lines came (layout shift 0.06). */}
@@ -478,9 +448,9 @@ export default function Compare() {
             <>
               <ResponsiveContainer width="100%" height={300}>
                 {xMode === 'date' || persons.length === 0 ? (
-                  <ComposedChart {...chartKeys(`${measure} by snapshot`)} data={trajectorySeries} syncId="compare-people" margin={{ left: 12, right: 16, top: 18 }}>
+                  <ComposedChart {...chartKeys(`${measure} by snapshot`)} data={series} syncId="compare-people" margin={{ left: 12, right: 16, top: 18 }}>
                     <CartesianGrid {...GRID} />
-                    <XAxis {...snapAxisProps(trajectorySeries)} tick={AXIS_TICK} />
+                    <XAxis {...snapAxisProps(series)} tick={AXIS_TICK} />
                     <YAxis tickFormatter={fmtUsd} width={80} tick={AXIS_TICK} padding={Y_PAD} />
                     <Tooltip content={({ active, payload }) => active ? <ChartTooltip label={rowLabel(payload)} rows={seriesRows((payload ?? []).filter((x) => x.type !== 'none'), labelMap, usd)} /> : null} />
                     {/* Titles and divisions, under the people (C3): each one's middle half a band, its median a dashed
@@ -529,7 +499,7 @@ export default function Compare() {
                         {...chartAnim(!entrance)}
                         key={p.id}
                         name={p.label}
-                        data={(perPersonDisplay.get(p.id) ?? []).filter((x) => x.tenure != null && x.pay > 0).map((x) => ({ tenure: x.tenure, pay: x.pay }))}
+                        data={(perPerson.get(p.id) ?? []).filter((x) => x.tenure != null && x.pay > 0).map((x) => ({ tenure: x.tenure, pay: x.pay }))}
                         // The joining line at its own 1px: the rim's 2px stroke would otherwise reach it.
                         line={{ strokeWidth: 1 }}
                         fill={CHART_SERIES[p.colorIdx % CHART_SERIES.length]}
@@ -546,18 +516,20 @@ export default function Compare() {
                 {xMode === 'tenure' && persons.length > 0
                   ? `Aligned by years since hire — compares people at the same career stage.${refs.length ? ' Titles and divisions are drawn by date only.' : ''}`
                   : `By calendar snapshot.${refs.length ? ' A dashed line is a title’s or a division’s median, its band the middle half of its people.' : ''}`}
-                {dollarMode === 'real' ? ` Shown in ${REAL_BASE_YEAR} dollars (inflation-adjusted, approx.).` : ''}
+                {spanPrices != null && (xMode === 'date' || persons.length === 0) && (
+                  <span className="cmp-prices"> Prices rose {pct(spanPrices)} from {monthLabel(String(series[0].date))} to {monthLabel(String(series[series.length - 1].date))} (U.S. CPI-U).</span>
+                )}
               </Text>
               <ChartData
-                caption={dollarMode === 'real' ? `${measure} by snapshot (in ${REAL_BASE_YEAR} dollars)` : `${measure} by snapshot`}
+                caption={`${measure} by snapshot`}
                 columns={['Snapshot', ...persons.map((p) => p.label), ...refs.flatMap((r) => [`${r.label} median`, `${r.label} 25th`, `${r.label} 75th`])]}
-                rows={trajectorySeries.map((row) => {
+                rows={series.map((row) => {
                   const band = (k: string) => (Array.isArray(row[`${k}b`]) ? row[`${k}b`] as [number, number] : null);
                   return [row.label as string, ...persons.map((p) => (row[p.id] as number | undefined) ?? null),
                     ...refs.flatMap((r) => [(row[r.key] as number | undefined) ?? null, band(r.key)?.[0] ?? null, band(r.key)?.[1] ?? null])];
                 })}
                 unit="snapshots"
-                period={spanLabel(trajectorySeries.map((row) => row.label as string))}
+                period={spanLabel(series.map((row) => row.label as string))}
               />
             </>
           )}

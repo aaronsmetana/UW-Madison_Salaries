@@ -1,6 +1,7 @@
 // Pure, unit-testable scoring logic for the org-level screening page (src/routes/Screening.tsx).
 // Batch-runs the same guideline checks the per-person Reports brief uses — reusing, not
 // reinventing, cohortStats/buildGuidelineCompression/caseStrength/POLICY from the report model.
+import { realChange as cpiRealChange } from './cpi';
 import { cohortStats, buildGuidelineCompression, caseStrength, type CaseStrength } from '../components/report/model';
 import { POLICY } from '../components/report/sources';
 import { sameBasis } from './queries';
@@ -38,7 +39,8 @@ export interface CohortMember {
 
 export interface PayPoint {
   person_key: string;
-  year: number;
+  /** The snapshot's month or date ("2026-09", "2026-09-01"): prices are set against it month by month (lib/cpi). */
+  month: string;
   pay: number;
 }
 
@@ -87,9 +89,10 @@ export function computeScreeningResults(opts: {
   payHistory: PayPoint[];
   grades: GradeBand[];
   minCohortN: number;
-  toReal: (amount: number, year: number) => number;
+  /** A pay change with prices over the same months taken out (lib/cpi `realChange`); injected for tests. */
+  realChange?: (nominal: number, from: string, to: string) => number | null;
 }): ScreeningResult[] {
-  const { subjects, cohortRows, payHistory, grades, minCohortN, toReal } = opts;
+  const { subjects, cohortRows, payHistory, grades, minCohortN, realChange = cpiRealChange } = opts;
 
   // Bucket the cohort by job code AND pay-basis class up front, rather than re-filtering the whole
   // job-code cohort for every subject. The old shape called `sameBasis` — which lowercases, trims and
@@ -158,17 +161,15 @@ export function computeScreeningResults(opts: {
       belowMarket = compa < POLICY.marketCompetitive.compaLow || pir < POLICY.marketCompetitive.pirLow;
     }
 
-    const hist = [...(historyByPerson.get(s.person_key) ?? [])].sort((a, b) => a.year - b.year);
+    const hist = [...(historyByPerson.get(s.person_key) ?? [])].sort((a, b) => a.month.localeCompare(b.month));
     let realErosion = false;
     if (hist.length >= 2) {
       const first = hist[0];
       const last = hist[hist.length - 1];
       if (first.pay > 0) {
         const nominalPct = (last.pay - first.pay) / first.pay;
-        const realFirst = toReal(first.pay, first.year);
-        const realLast = toReal(last.pay, last.year);
-        const realPct = realFirst > 0 ? (realLast - realFirst) / realFirst : 0;
-        realErosion = nominalPct > 0 && realPct < 0;
+        const realPct = realChange(nominalPct, first.month, last.month);
+        realErosion = realPct != null && nominalPct > 0 && realPct < 0;
       }
     }
 

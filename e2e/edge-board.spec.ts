@@ -58,43 +58,6 @@ test('a 9 Month figure is the 12-month equivalent, said so, with the academic-ye
   await expect(page.getByText(/9-month \(academic year\) basis/)).toHaveCount(0);
 });
 
-test('real dollars are in the address, not remembered, and say "2026 $"', async ({ page }) => {
-  await page.goto(person(AARON, '?tab=trends'));
-  const toggle = page.getByRole('radio', { name: /\d{4} \$/ });
-  await expect(toggle.first()).toBeAttached({ timeout: 60_000 });
-  await page.getByText(/^\d{4} \$$/).first().click();
-  await expect.poll(() => new URL(page.url()).searchParams.get('dollars')).toBe('real');
-  await expect(page.locator('.real-badge').first()).toBeVisible();
-  // Another page, opened without it: nominal, whatever was chosen before.
-  await page.goto('./divisions');
-  await expect(page.locator('[data-figure="median-growth"]')).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator('.real-badge')).toHaveCount(0);
-  // A link carrying it: real, said.
-  await page.goto('./divisions?dollars=real');
-  await expect(page.locator('[data-figure="median-growth"]')).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator('.real-badge').first()).toBeVisible();
-});
-
-test('the growth tile gives both readings, nominal and after inflation, across years', async ({ page }) => {
-  // Within one year the CPI gives one reading, and the tile says one.
-  await page.goto('./divisions');
-  await expect(page.locator('[data-figure="median-growth"]')).toHaveText(/%$/, { timeout: 60_000 });
-  await expect(page.locator('.growth-other')).toHaveCount(0);
-  const summary = await (await page.request.get('./data/summary.json')).json() as { snapshots: { id: string }[] };
-  const start = summary.snapshots.find((x) => !x.id.includes('pre'))!.id;
-  await page.goto(`./divisions?from=${start}`);
-  const fig = page.locator('[data-figure="median-growth"]');
-  await expect(fig).toHaveText(/^[+−-][\d.]+%$/, { timeout: 60_000 });
-  const other = page.locator('.growth-other');
-  await expect(other).toHaveText(/^ · [+−-][\d.]+% after inflation$/);
-  const n = (s: string) => Number(s.replace('−', '-').match(/[+-]?[\d.]+/)![0]);
-  const [nominal, real] = [n(await fig.innerText()), n(await other.innerText())];
-  expect(real, 'after inflation is not below the nominal growth').toBeLessThan(nominal);
-  await page.goto(`./divisions?from=${start}&dollars=real`);
-  await expect(page.locator('.growth-other')).toHaveText(/ before inflation$/, { timeout: 60_000 });
-  expect(n(await page.locator('[data-figure="median-growth"]').innerText())).toBeCloseTo(real, 1);
-});
-
 test('a past snapshot says so at the top, with the way back', async ({ page }) => {
   const [{ id, label }] = await oracle<{ id: string; label: string }>(
     `SELECT snapshot_id id, any_value(snapshot_label) "label" FROM $SAL GROUP BY 1 ORDER BY any_value(snapshot_date) DESC LIMIT 1 OFFSET 3`,

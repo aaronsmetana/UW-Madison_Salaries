@@ -192,3 +192,10 @@ const CATEGORY_INK: Record<string, string> = {
   Limited: 'var(--cat-limited)',
 };
 export const categoryInk = (name: string) => CATEGORY_INK[name] ?? 'var(--cat-other)';
+
+/**
+ * Prices, wherever a chart draws them (lib/cpi): a grey dash-dot, one look on every chart, so it is never taken for
+ * a title median (a dash), a typical-raise path (a dot) or a grade band. On a pay line over time it is what the first
+ * figure would have to be to buy the same; on a raise distribution, the change in prices between the two snapshots.
+ */
+export const PRICES_LINE = { stroke: 'var(--mantine-color-dimmed)', strokeDasharray: '8 3 2 3', strokeWidth: 1.5 } as const;

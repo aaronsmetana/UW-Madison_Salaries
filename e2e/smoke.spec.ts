@@ -25,15 +25,12 @@ test('theme toggle switches color scheme without blanking the page', async ({ pa
   await expect(page.getByText(/\$[\d,]+/).first()).toBeVisible();
 });
 
-test('explore renders a trend chart and the real-dollar toggle', async ({ page }) => {
-  await page.goto('./divisions');
-  await expect(page.locator('svg').first()).toBeVisible({ timeout: 60_000 });
-  // The toggle is drawn with the figures, after the data: the first svg on the page is an icon, drawn at once.
-  const realToggle = page.getByText(/^\d{4} \$$/).first();
-  await expect(realToggle).toBeVisible({ timeout: 60_000 });
-  await realToggle.click();
-  // Toggling shouldn't blow away the chart.
-  await expect(page.locator('svg').first()).toBeVisible();
+test('Divisions renders its trend chart, with the median that kept pace with prices', async ({ page }) => {
+  await page.goto('./divisions?tab=trends');
+  await expect(page.locator('.trend-median-chart .recharts-line-curve').first()).toBeVisible({ timeout: 60_000 });
+  // No dollars switch: prices are a line on the chart (lib/cpi), not a second reading of it.
+  await expect(page.locator('.trend-prices .recharts-line-curve')).toHaveCount(1);
+  await expect(page.getByText(/^\d{4} \$$/)).toHaveCount(0);
 });
 
 test('data health page renders the source/manifest table', async ({ page }) => {

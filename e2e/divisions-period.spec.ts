@@ -3,7 +3,7 @@ import { oracle, PERSON_PAY } from './oracle';
 
 /**
  * Divisions' one period and its controls (D1–D6): the control bar's From and snapshot are the page's period, and the
- * figures, the median growth, Trends and Changes read it; the dollars are the bar's; Changes takes the page's scope;
+ * figures, the median growth, Trends and Changes read it, with prices over its months; Changes takes the page's scope;
  * the payroll names its measure; Reset only when something is set; on a phone, one button and a sheet, and the
  * figures a row that scrolls sideways.
  */
@@ -42,8 +42,8 @@ test('one period: the bar’s From and snapshot, read by the figures, the growth
   // Each snapshot by its one name (E17).
   await page.getByRole('option', { name: start.lbl, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`from=${start.id}`));
-  // Across years, its reading after inflation beside it (E14).
-  await expect(tile(page, 'Median pay growth').locator('.growth-period')).toHaveText(new RegExp(`^${start.lbl.replace(/[()]/g, '\\$&')} → ${latest.lbl.replace(/[()]/g, '\\$&')} · [+−-][\\d.]+% after inflation$`));
+  // Prices over the period's months beside it (lib/cpi; prices.spec has the figure).
+  await expect(tile(page, 'Median pay growth').locator('.growth-period')).toHaveText(new RegExp(`^${start.lbl.replace(/[()]/g, '\\$&')} → ${latest.lbl.replace(/[()]/g, '\\$&')} · prices [+−][\\d.]+%$`));
   await expect(tile(page, 'Headcount')).toContainText(`${start.lbl} → ${latest.lbl}`);
   await page.getByRole('tab', { name: 'Changes' }).click();
   await expect(page.locator('.changes-lead')).toContainText(`Between ${start.lbl} and ${latest.lbl}`, { timeout: 60_000 });
@@ -55,19 +55,6 @@ test('one period: the bar’s From and snapshot, read by the figures, the growth
   await expect(page).not.toHaveURL(/from=/);
   await page.getByRole('tab', { name: 'Trends' }).click();
   await expect(page.locator('.trend-period')).toHaveCount(1, { timeout: 60_000 });
-});
-
-test('the dollars are the bar’s: the growth tile and Trends have no toggle of their own', async ({ page }) => {
-  await page.goto('./divisions?tab=trends');
-  const toggle = bar(page).getByText('2026 $', { exact: true });
-  await expect(toggle).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator('.stat-row').getByText('Nominal', { exact: true })).toHaveCount(0);
-  // Once the tab has drawn: its chart's shading is the last thing in.
-  await expect(page.locator('.trend-period')).toHaveCount(1, { timeout: 60_000 });
-  await expect(page.getByRole('tabpanel').getByText('Nominal', { exact: true })).toHaveCount(0);
-  await toggle.click();
-  await expect(tile(page, 'Median pay growth').locator('.growth-period')).toContainText('in 2026 dollars');
-  await expect(page.getByText(/Shown in 2026 dollars/)).toBeVisible();
 });
 
 test('Changes reads the page’s scope, with no School or Department of its own', async ({ page }) => {

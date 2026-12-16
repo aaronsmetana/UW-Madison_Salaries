@@ -173,7 +173,7 @@ const CAVEAT_SUMMARY: { title: string; items: [string, string][] }[] = [
   { title: 'What the pay figure leaves out', items: [
     ['Bonuses and deferred pay.', 'Supplemental, overload or one-time pay is not in these reports.'],
     ['Benefits and taxes.', 'Amounts are gross; benefits, taxes and retirement are excluded.'],
-    ['Inflation.', 'Dollars are nominal. A few charts offer an approximate inflation-adjusted view.'],
+    ['Inflation.', 'Dollars are nominal; each change in pay is given beside U.S. consumer prices over the same months.'],
   ] },
   { title: 'Who a row really describes', items: [
     ['Part-time staff.', 'The full-time rate is more than a half-time person earned.'],

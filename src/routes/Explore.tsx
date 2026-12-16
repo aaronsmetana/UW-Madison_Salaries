@@ -17,11 +17,9 @@ import { personEarnings, paidHeadcount, peopleSql, snapWhere, whereAll, filterKe
 import { usd, usdShort, num, fmtChange } from '../lib/format';
 import { ICON } from '../lib/ui';
 import { ControlBar } from '../app/ControlBar';
-import { toReal, REAL_BASE_YEAR } from '../lib/cpi';
+import { priceChange } from '../lib/cpi';
 import { DeltaChip } from '../components/Delta';
 import { useDocTitle } from '../lib/useDocTitle';
-import { useDollarMode } from '../lib/dollars';
-import { RealBadge } from '../components/RealBadge';
 
 import { OverflowTabsList } from '../components/OverflowTabsList';
 import { usePeriod, type PeriodSnap } from '../lib/period';
@@ -83,7 +81,6 @@ function MedianGrowthCard({ series, from, to, p90, loading }: {
   p90: number | null;
   loading: boolean;
 }) {
-  const [dollarMode] = useDollarMode();
   const lflId = useId();
 
   if (loading || series.length < 2 || !from || !to) {
@@ -99,41 +96,24 @@ function MedianGrowthCard({ series, from, to, p90, loading }: {
     );
   }
 
-  // Real mode: convert every point to REAL_BASE_YEAR dollars using its own snapshot year (the id's
-  // leading YYYY) before computing growth — so growth reflects real purchasing power, not inflation.
-  const displaySeries = dollarMode === 'real'
-    ? series.map((s) => {
-      const year = Number(s.id.slice(0, 4)) || REAL_BASE_YEAR;
-      return { ...s, med: toReal(s.med, year), prior: s.prior != null ? toReal(s.prior, year) : null };
-    })
-    : series;
-
   // The period's ends on this series, which leaves out the Pre-TTC twin: a period from it starts at its pair.
   const at = (p: PeriodSnap) => {
-    const i = displaySeries.findIndex((s) => s.id === p.id);
-    return i >= 0 ? i : displaySeries.findIndex((s) => s.date >= p.date);
+    const i = series.findIndex((s) => s.id === p.id);
+    return i >= 0 ? i : series.findIndex((s) => s.date >= p.date);
   };
   const fIdx = Math.max(0, at(from));
-  const tIdx = Math.max(fIdx, at(to) < 0 ? displaySeries.length - 1 : at(to));
-  const a = displaySeries[fIdx];
-  const b = displaySeries[tIdx];
+  const tIdx = Math.max(fIdx, at(to) < 0 ? series.length - 1 : at(to));
+  const a = series[fIdx];
+  const b = series[tIdx];
   // Like for like across a reporting change: the later median restated to the earlier's footing (queries
   // `growthBetween`). As reported, Faculty's +40.8% held a +17.6% step that was how 9-month pay was reported.
   const { growth, changes } = fIdx < tIdx
     ? growthBetween({ date: a.date, value: a.med }, { date: b.date, value: b.med, prior: b.prior })
     : { growth: null, changes: [] as ReturnType<typeof growthBetween>['changes'] };
-  const slice = displaySeries.slice(fIdx, tIdx + 1).map((s) => s.med);
-  // The other reading of the same growth (E14): after inflation beside a nominal figure, before it beside a real one.
-  // A median up 25% nominally was up 1% in real terms, and only a toggle said so.
-  // The CPI is a year's, so a period within one year has one reading: the second said "+2.0% after inflation"
-  // beside +2.0%.
-  const other = ((): number | null => {
-    if (fIdx >= tIdx) return null;
-    const [x, y] = [series[fIdx], series[tIdx]];
-    if (x.id.slice(0, 4) === y.id.slice(0, 4)) return null;
-    const conv = (v: number, id: string) => (dollarMode === 'real' ? v : toReal(v, Number(id.slice(0, 4)) || REAL_BASE_YEAR));
-    return growthBetween({ date: x.date, value: conv(x.med, x.id) }, { date: y.date, value: conv(y.med, y.id), prior: y.prior != null ? conv(y.prior, y.id) : null }).growth;
-  })();
+  const slice = series.slice(fIdx, tIdx + 1).map((s) => s.med);
+  // Prices over the same months (lib/cpi): each end's own month, so a step within one year has its own figure. It
+  // was "after inflation" from annual averages, so a step within a year had none, and only across years.
+  const prices = fIdx < tIdx ? priceChange(a.id, b.id) : null;
   const up = (growth ?? 0) >= 0;
 
   return (
@@ -143,7 +123,6 @@ function MedianGrowthCard({ series, from, to, p90, loading }: {
           {growth == null ? '—' : fmtChange(growth)}
         </Text>
         <Text size="sm" c="dimmed">{usd(a.med)} → {usd(b.med)}</Text>
-        {dollarMode === 'real' && <RealBadge />}
         {/* On the figure's own line, not a line of its own under it: the tile is drawn at its loaded height while
             it loads, and a note arriving after it moved the tabs down the page. */}
         {changes.length > 0 && (() => {
@@ -163,11 +142,11 @@ function MedianGrowthCard({ series, from, to, p90, loading }: {
         })()}
       </Group>
       <Text size="xs" c="dimmed" mt={4} className="growth-period">
-        {from.label} → {to.label}{dollarMode === 'real' ? ` · in ${REAL_BASE_YEAR} dollars` : ''}
-        {other != null && <span className="growth-other"> · {fmtChange(other)} {dollarMode === 'real' ? 'before' : 'after'} inflation</span>}
+        {from.label} → {to.label}
+        {prices != null && <span className="growth-prices"> · prices {fmtChange(prices)}</span>}
       </Text>
       {slice.length > 1 && <div style={{ marginTop: 6 }}><MiniSparkline values={slice} width={150} /></div>}
-      {p90 != null && <Text size="xs" c="dimmed" mt={6}>top 10% ≥ {usd(p90)}{dollarMode === 'real' ? ' (nominal)' : ''}</Text>}
+      {p90 != null && <Text size="xs" c="dimmed" mt={6}>top 10% ≥ {usd(p90)}</Text>}
     </StatCell>
   );
 }
@@ -268,7 +247,7 @@ export default function Explore() {
 
       {/* No page-wide search here: its table has its own filter, and finding a person, title or division is
           the landing page's box and ⌘K anywhere. A second search above the figures was one too many. */}
-      <ControlBar inline period dollars />
+      <ControlBar inline period />
 
       {flagged.length > 0 && (
         <Alert

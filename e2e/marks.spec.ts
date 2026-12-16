@@ -267,8 +267,10 @@ for (const scheme of ['light', 'dark'] as const) {
     const charts: Array<[string, string, number, ((page: Page) => Promise<void>)?]> = [
       // The report's dashboard trend: pay, the title median and pay had raises been typical.
       [`./person/${encodeURIComponent(AARON)}?tab=report`, '.print-area', 3],
+      // The median and the median that kept pace with prices (lib/cpi), which end close together.
+      ['./divisions?tab=trends', '.trend-median-chart', 2],
       // The headcount panel under the median, whose two lines end 10px apart at the top of the plot.
-      ['./divisions?tab=trends', 'body', 2],
+      ['./divisions?tab=trends', '.trend-headcount-chart', 2],
       // The raise case's pay history: pay and the title median. It kept a hand-drawn legend under the
       // plot after every other chart lost theirs.
       ['./raise-case?type=comparison', '.report-brief', 2, async (p) => {

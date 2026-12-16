@@ -221,7 +221,7 @@ export function StrataGraph({
   prevLabel?: string | null;
   /** How far the median has come since the first snapshot, for the line beside Play: the rise, whole percent; the
    *  first snapshot's year; and whether it is measured like for like (lib `median_prior`). */
-  since?: { up: number; year: string; likeForLike: boolean } | null;
+  since?: { up: number; year: string; likeForLike: boolean; prices: number | null } | null;
 }) {
   const phone = useMediaQuery('(max-width: 30em)', false, { getInitialValueInEffect: false }) ?? false;
   const canHover = useMediaQuery('(hover: hover)', true, { getInitialValueInEffect: false }) ?? true;
@@ -2066,7 +2066,12 @@ export function StrataGraph({
               {since && since.up > 0 && (
                 <>
                   <span className="strata-hook-figure">Median pay up ~{since.up}% since {since.year}</span>
-                  <span className="strata-hook-note">{since.likeForLike ? 'Like for like · ' : ''}press Play to watch it move</span>
+                  {/* Prices over the same months (lib/cpi), on the line under it. */}
+                  <span className="strata-hook-note">
+                    {since.prices != null
+                      ? `${since.likeForLike ? 'Like for like; p' : 'P'}rices up ~${since.prices}% · press Play`
+                      : `${since.likeForLike ? 'Like for like · ' : ''}press Play to watch it move`}
+                  </span>
                 </>
               )}
             </div>

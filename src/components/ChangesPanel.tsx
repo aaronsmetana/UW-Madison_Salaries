@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { priceChange } from '../lib/cpi';
 import { Stack, Card, Text, Group, SimpleGrid, Table, Alert, Anchor, Button, Badge, Collapse, Chip, Skeleton, Tooltip as MTooltip } from '@mantine/core';
 import { SegmentedToggle } from './SegmentedToggle';
 import { legacyTitle, fmtChange } from '../lib/format';
@@ -122,6 +123,8 @@ export function ChangesPanel() {
   const fromId = periodFrom?.id ?? null;
   const toId = periodTo?.id ?? null;
   const enabled = !!fromId && !!toId && fromId !== toId;
+  // Prices over the same months, beside every raise this panel states between the two (lib/cpi).
+  const prices = enabled ? priceChange(fromId, toId) : null;
   const A = sqlStr(fromId ?? '');
   const B = sqlStr(toId ?? '');
   // The page's scope, the one control for it (D3): the tab had a School and a Department picker of its own under
@@ -439,7 +442,11 @@ export function ChangesPanel() {
         <Stat label="Departures" value={num(s?.leavers)} />
         <Stat label="Title changes" value={num(s?.title_changes)} />
         <Stat label="Median raise" value={s?.median_raise == null ? '—' : pct(s.median_raise)}
-          sub={s?.n_continuing ? `${num(s.n_continuing)} counted${raisedPct != null ? ` · ${pct(raisedPct)} got one` : ''}` : live && !s ? '\u00a0' : undefined} />
+          sub={<>
+            {s?.n_continuing ? `${num(s.n_continuing)} counted${raisedPct != null ? ` · ${pct(raisedPct)} got one` : ''}` : live && !s ? '\u00a0' : null}
+            {/* Prices over the same months (lib/cpi), known from the pair alone, so drawn while the rest loads. */}
+            {prices != null && <span className="changes-prices" style={{ display: 'block' }}>prices {fmtChange(prices)}, same months</span>}
+          </>} />
       </StatRow>
 
       {/* The across-the-board step's line, held while the two answers it needs come (a line of `sm` text, 22px). */}
@@ -560,6 +567,7 @@ export function ChangesPanel() {
       <RaiseDistribution
         counts={raiseCounts}
         marker={s?.median_raise != null ? { value: s.median_raise, label: 'median', name: 'median' } : null}
+        prices={prices}
         title="Raise distribution"
         sub="Percent change in pay for continuing staff."
         period={`${fromLabel} → ${toLabel}`}

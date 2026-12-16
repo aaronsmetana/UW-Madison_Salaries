@@ -14,7 +14,6 @@ import { PayBandNote } from '../components/PayBandNote';
 import { ICON } from '../lib/ui';
 import { dropdownProps } from '../lib/selectProps';
 import { usd, num, fmtYears, fullName } from '../lib/format';
-import { toReal } from '../lib/cpi';
 import { useSql, useActiveSnapshotId, useGrades } from '../lib/hooks';
 import { sqlStr } from '../lib/duckdb';
 import { personPay, GRADED_APPT, gradedCols } from '../lib/queries';
@@ -193,10 +192,9 @@ export default function Screening() {
         grade_number: s.grade_number, grade_basis: s.grade_basis, band_rate: s.band_rate, band_comp: s.band_comp, comp_basis: s.comp_basis, flsa_status: s.flsa_status,
       })),
       cohortRows: (cohortRows ?? []).map((r) => ({ person_key: r.person_key, job_code: r.job_code, comp_basis: r.comp_basis, pay: r.pay, tenure: r.tenure })),
-      payHistory: (histRows ?? []).map((r) => ({ person_key: r.person_key, year: Number(String(r.snapshot_date).slice(0, 4)), pay: r.pay })),
+      payHistory: (histRows ?? []).map((r) => ({ person_key: r.person_key, month: String(r.snapshot_date), pay: r.pay })),
       grades: (grades ?? []).map((g) => ({ grade: g.grade, basis: g.basis, min: g.min, max: g.max })),
       minCohortN: runParams.minN,
-      toReal,
     }).sort((a, b) => b.score - a.score);
   }, [runParams, subjects, cohortRows, histRows, grades]);
 

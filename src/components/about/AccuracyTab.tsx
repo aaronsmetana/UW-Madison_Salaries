@@ -3,7 +3,7 @@ import { IconAlertTriangle } from '@tabler/icons-react';
 import { CardTitle } from '../CardTitle';
 import { useSummary } from '../../lib/hooks';
 import { num } from '../../lib/format';
-import { REAL_BASE_YEAR } from '../../lib/cpi';
+import { CPI_FIRST_MONTH, CPI_LAST_MONTH } from '../../lib/cpi';
 import { ICON } from '../../lib/ui';
 import { RecordChips, RuleRows, SectionLink, type Rule } from './shared';
 
@@ -11,6 +11,9 @@ import { RecordChips, RuleRows, SectionLink, type Rule } from './shared';
  * How far a number here can be trusted, in full: the twelve ways one can be wrong or mislead, grouped by what
  * goes wrong, then the use these records ask of a reader. The Overview gives the short form of both.
  */
+/** "2026-11" as "November 2026". */
+const monthName = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
 export function AccuracyTab({ snapshots }: { snapshots: number }) {
   const { data: summary } = useSummary();
   const joined = summary?.joined_people;
@@ -18,7 +21,7 @@ export function AccuracyTab({ snapshots }: { snapshots: number }) {
     { id: 'leaves-out', title: 'What the pay figure leaves out', rows: [
       { term: 'Bonuses and deferred pay', text: 'Coaches, executives and others may receive supplemental, overload, deferred or one-time compensation that is not in these reports: UW–Madison’s 2025–26 one-time performance bonuses among them.' },
       { term: 'Gross, not take-home', text: 'Amounts are gross annualized figures. Benefits, taxes and retirement are excluded.' },
-      { term: 'Nominal dollars', text: `Figures are as reported, not inflation-adjusted. A person's salary trend, Divisions › Trends and Compare offer a ${REAL_BASE_YEAR} $ view based on CPI-U annual averages; treat it as a close guide, not an exact one: ${REAL_BASE_YEAR}’s average is of the months BLS has published so far, and 2025’s skips October, when no prices were collected.` },
+      { term: 'Nominal dollars', text: `Figures are as reported, not inflation-adjusted. Beside each change in pay the site gives the change in U.S. consumer prices over the same months (BLS's CPI-U, U.S. city average, from ${monthName(CPI_FIRST_MONTH)} to ${monthName(CPI_LAST_MONTH)}), and a pay line over time is drawn with the line that kept pace with them. A national index is a guide, not Madison's own prices; BLS collected none in October 2025.` },
       { term: 'Changes between snapshots', text: 'Raises, promotions, leaves or appointment changes that happen between two reports are not captured, so true earnings can be higher or lower than any number shown.',
         link: <SectionLink id="snapshots" fw={500} className="nowrap">The {num(snapshots)} snapshots →</SectionLink> },
     ] },

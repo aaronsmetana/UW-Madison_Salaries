@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { oracle, usd } from './oracle';
+import { prices } from './cpi';
 
 /**
  * The landing page's first screen and its search (H1–H8), and the timeline's controls (H3, H4, I11–I13).
@@ -195,9 +196,12 @@ test.describe('the timeline’s controls', () => {
     const hook = page.locator('.strata-hook');
     await expect(page.locator('.strata-status')).toHaveCount(0);
     await expect(hook.locator('.strata-hook-figure')).toHaveText(`Median pay up ~${up}% since ${first.date.slice(0, 4)}`);
-    await expect(hook.locator('.strata-hook-note')).toHaveText(`${lfl !== latest.median ? 'Like for like · ' : ''}press Play to watch it move`);
+    // Prices over the same months (lib/cpi), first snapshot to latest, on the line under it, whole in its width.
+    const pr = Math.round(prices(first.date, (SUMMARY.latest as unknown as { id: string }).id) * 100);
+    await expect(hook.locator('.strata-hook-note')).toHaveText(`${lfl !== latest.median ? 'Like for like; p' : 'P'}rices up ~${pr}% · press Play`);
+    expect(await hook.locator('.strata-hook-note').evaluate((e) => e.scrollWidth <= e.clientWidth), 'the hook\'s note is cut short').toBe(true);
     // Said once on a wide screen: the figures under the graph keep it for a phone, which has no room beside Play.
-    await expect(page.locator('.home-stat[data-only="phone"]')).toBeHidden();
+    await expect(page.locator('.home-stat[data-only="phone"]:visible')).toHaveCount(0);
     // A step: the chip, with its ring, in the very place — the track beside it never moves.
     const trackAt = async () => (await box(page, '.strata-track')).width;
     const w0 = await trackAt();
@@ -389,8 +393,10 @@ test('on a phone the plot is in the first screen, and every control of the graph
   expect(short, 'controls under 44px to the touch').toEqual([]);
   // The median's rise is on the figures' line here: there is no room for it beside Play.
   await expect(page.locator('.strata-hook')).toHaveCount(0);
-  await expect(page.locator('.home-stat[data-only="phone"]')).toBeVisible();
-  await expect(page.locator('.home-stat[data-only="phone"] .home-stat-value')).toHaveText(/^\+\d+%$/);
+  // With prices over the same months beside it (lib/cpi).
+  await expect(page.locator('.home-stat[data-only="phone"]')).toHaveCount(2);
+  await expect(page.locator('.home-stat[data-only="phone"] .home-stat-label')).toHaveText([/^median since \d{4}$/, /^prices since \d{4}$/]);
+  await expect(page.locator('.home-stat[data-only="phone"] .home-stat-value')).toHaveText([/^\+\d+%$/, /^\+\d+%$/]);
   // Every figure its number over its words, so the two columns read alike.
   const stats = await page.locator('.home-stat').evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent !== null).map((e) => {
     const v = e.querySelector('.home-stat-value')!.getBoundingClientRect(), l = e.querySelector('.home-stat-label')!.getBoundingClientRect();

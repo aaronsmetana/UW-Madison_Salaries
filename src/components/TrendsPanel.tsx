@@ -4,7 +4,7 @@ import {
   ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, Tooltip, CartesianGrid,
   ReferenceLine, ReferenceArea, Customized,
 } from 'recharts';
-import { AXIS_TICK, GRID, Y_PAD, fmtUsd, chartKeys, fmtCount, CHART_SERIES } from '../lib/chartStyle';
+import { AXIS_TICK, GRID, Y_PAD, fmtUsd, chartKeys, fmtCount, CHART_SERIES, PRICES_LINE } from '../lib/chartStyle';
 import { snapX, snapAxisProps, knownBreak } from '../lib/snapTime';
 import { BreakLabels } from './chart/BreakLabel';
 import { TipSurface } from './chart/ChartTooltip';
@@ -16,22 +16,22 @@ import { CATEGORY_SPELLINGS } from '../lib/timeline';
 import { usd, num, pct, spanLabel } from '../lib/format';
 import { chartAnim, useEntrance } from '../lib/motion';
 import { ChartData } from './ChartData';
-import { toReal, REAL_BASE_YEAR } from '../lib/cpi';
+import { keptPace, monthLabel } from '../lib/cpi';
 import { SegmentedToggle } from './SegmentedToggle';
 import { CardTitle } from './CardTitle';
 import { YoyChips } from './chart/pills';
 import { EndLabels } from './chart/EndLabels';
 import { usePref } from '../lib/prefs';
-import { useDollarMode } from '../lib/dollars';
-import { RealBadge } from '../components/RealBadge';
 import { usePeriod } from '../lib/period';
 import { makeSnapshotComparator } from '../lib/snapshotOrder';
 
 interface Row { id: string; label: string; date: string; med: number | null; med_prior: number | null; p10: number | null; p90: number | null; hc: number; renew: number | null }
 interface Plot extends Row {
   x: number; yoy: number | null; band: [number, number] | null; [cat: `c${number}`]: number | null;
+  /** The first snapshot's median grown with prices to this one's month (lib/cpi), in the chart's scale. */
+  prices: number | null;
   /** The row in dollars, whatever the chart shows: the table under it gives these. */
-  dollars: { med: number | null; p10: number | null; p90: number | null; cats: (number | null)[] };
+  dollars: { med: number | null; p10: number | null; p90: number | null; prices: number | null; cats: (number | null)[] };
 }
 
 /** The employee categories drawn one line each (D19), named as the latest release names them. University Staff
@@ -63,10 +63,13 @@ function TrendTip({ active, payload, byCat = false, index = false }: {
       {byCat ? CATS.map((c, i) => p[`c${i}`] != null && (
         <Text key={c} size="xs"><Text span c={CHART_SERIES[i]} fw={700}>■</Text> {c} {fmt(p[`c${i}`])}</Text>
       )) : (
-        <Text size="sm">
-          Median {fmt(p.med)}{' '}
-          {p.yoy != null && <Text span c={p.yoy >= 0 ? 'up' : 'down'}>({p.yoy >= 0 ? '+' : ''}{pct(p.yoy)})</Text>}
-        </Text>
+        <>
+          <Text size="sm">
+            Median {fmt(p.med)}{' '}
+            {p.yoy != null && <Text span c={p.yoy >= 0 ? 'up' : 'down'}>({p.yoy >= 0 ? '+' : ''}{pct(p.yoy)})</Text>}
+          </Text>
+          {p.prices != null && <Text size="xs" c="dimmed" className="trend-tip-prices">Kept pace with prices {fmt(p.prices)}</Text>}
+        </>
       )}
       <Text size="xs" c="dimmed">
         {num(p.hc)} paid{p.renew != null ? ` · ${num(p.renew)} renewable` : ''}
@@ -83,8 +86,6 @@ export function TrendsPanel() {
   /** The plotted figure, named for the measure in force (G2). */
   const med = `Median ${METRIC_LABEL[metric].toLowerCase()}`;
   const entrance = useEntrance();
-  // The dollars are the page's (the control bar's Nominal / 2026 $, D2): this tab had a toggle of its own too.
-  const [dollarMode] = useDollarMode();
   const { from: periodFrom, to: periodTo } = usePeriod();
   // Dollars, or each line as an index of its own first snapshot (D17, D18): from a $0 baseline a +25% median read
   // flat, and the Log scale offered for one line added nothing. The axis stays at $0 in dollars, as every pay
@@ -134,14 +135,14 @@ export function TrendsPanel() {
       if (i >= 0) cats.set(r.id, { ...(cats.get(r.id) ?? {}), [`c${i}`]: r.med });
     }
     const real = rows.map((r) => {
-      const year = Number(String(r.date).slice(0, 4)) || REAL_BASE_YEAR;
-      const k = (v: number | null | undefined) => (v == null ? null : dollarMode === 'real' ? toReal(v, year) : v);
       const c = cats.get(r.id) ?? {};
-      return {
-        ...r, med: k(r.med), med_prior: k(r.med_prior), p10: k(r.p10), p90: k(r.p90),
-        ...Object.fromEntries(CATS.map((_, i) => [`c${i}`, k(c[`c${i}`])])),
-      } as Row & Record<`c${number}`, number | null>;
+      return { ...r, ...Object.fromEntries(CATS.map((_, i) => [`c${i}`, c[`c${i}`] ?? null])) } as Row & Record<`c${number}`, number | null>;
     });
+    // What the first snapshot's median would have to be at each later one to buy the same (lib/cpi): the line
+    // a median that kept pace with prices would draw. On the median alone; the category lines start at different
+    // snapshots, so one prices line would stand for none of them.
+    const first = real.find((r) => r.med != null);
+    const kept = (r: Row) => (first?.med != null && !byCat ? keptPace(first.med, first.id, r.id) : null);
     // Each line over its own first snapshot, × 100; the band over the median's.
     const base = (key: string) => real.find((r) => (r as unknown as Record<string, number | null>)[key] != null) as unknown as Record<string, number> | undefined;
     const by = (key: string, v: number | null, of = key) => {
@@ -157,14 +158,16 @@ export function TrendsPanel() {
         ? growthBetween({ date: prev.date, value: prev.med }, { date: r.date, value: r.med, prior: r.med_prior }).growth
         : null;
       const p10 = by('p10', r.p10, 'med'), p90 = by('p90', r.p90, 'med');
+      const prices = kept(r);
       return {
         ...r, med: by('med', r.med), p10, p90, band: p10 != null && p90 != null ? [p10, p90] as [number, number] : null,
         ...Object.fromEntries(CATS.map((_, k) => [`c${k}`, by(`c${k}`, r[`c${k}`])])),
+        prices: by('med', prices, 'med'),
         x: snapX(r.date, r.id), yoy,
-        dollars: { med: r.med, p10: r.p10, p90: r.p90, cats: CATS.map((_, k) => r[`c${k}`]) },
+        dollars: { med: r.med, p10: r.p10, p90: r.p90, prices, cats: CATS.map((_, k) => r[`c${k}`]) },
       } as Plot;
     });
-  }, [data, catRows, dollarMode, summary, index]);
+  }, [data, catRows, summary, index, byCat]);
   const axis = useMemo(() => snapAxisProps(plot), [plot]);
 
   // The breaks that are not changes in pay or staff, from the one list every chart marks (snapTime's
@@ -202,7 +205,7 @@ export function TrendsPanel() {
         </Group>
         }
       >
-        {med} and headcount over time{dollarMode === 'real' && <> <RealBadge /></>}
+        {med} and headcount over time
       </CardTitle>
       {/* Two stacked single-axis panels sharing an x-axis (syncId) instead of one dual-axis chart —
           a shared plot with two different y-scales makes the point where the lines cross meaningless.
@@ -210,7 +213,7 @@ export function TrendsPanel() {
           though those lines render below); the headcount panel suppresses its own tooltip and relies on
           the synced crosshair, matching the same convention as Person's trend+FTE stack. */}
       <ResponsiveContainer width="100%" height={230}>
-        <ComposedChart {...chartKeys(`${med} over time`)} data={plot} syncId="explore-trend" margin={{ left: 12, right: 16, top: 32, bottom: 0 }}>
+        <ComposedChart {...chartKeys(`${med} over time`)} data={plot} syncId="explore-trend" margin={{ left: 12, right: 16, top: 32, bottom: 0 }} className="trend-median-chart">
           <CartesianGrid {...GRID} />
           <XAxis {...axis} tick={false} />
           <YAxis tickFormatter={index ? (v: number) => String(Math.round(v)) : fmtUsd} width={92} tick={AXIS_TICK} padding={Y_PAD}
@@ -228,7 +231,17 @@ export function TrendsPanel() {
 
           {/* The median with its 10th–90th band, the spread a single line hid; or a line for each category. */}
           {!byCat && <Area type="linear" dataKey="band" stroke="none" fill="var(--band-fill)" fillOpacity={1} isAnimationActive={false} legendType="none" className="trend-p10-band" connectNulls={false} />}
+          {/* Under the median: what its first figure would have to be to buy the same at each snapshot. */}
+          {!byCat && <Line type="linear" dataKey="prices" name="Kept pace with prices" className="trend-prices" {...PRICES_LINE}
+            dot={false} activeDot={false} isAnimationActive={false} />}
           {!byCat && <Line type="linear" dataKey="med" name="Median" stroke="var(--mantine-color-accent-6)" strokeWidth={2} dot activeDot={<ActiveDot />} {...chartAnim(!entrance)} />}
+          {/* Two lines, each named where it ends (as every chart of two or three lines is). */}
+          {!byCat && plot.some((r) => r.prices != null) && (
+            <Customized component={<EndLabels endSeries={[
+              { key: 'med', text: 'median', color: 'var(--text-accent)' },
+              { key: 'prices', text: 'kept pace with prices', color: 'var(--mantine-color-dimmed)' },
+            ]} />} />
+          )}
           {byCat && CATS.map((c, i) => (
             <Line key={c} type="linear" dataKey={`c${i}`} name={c} stroke={CHART_SERIES[i]} strokeWidth={2} dot={{ r: 2.5 }} connectNulls={false}
               className={`trend-cat trend-cat-${i}`} {...chartAnim(!entrance)} />
@@ -239,7 +252,8 @@ export function TrendsPanel() {
 
           {/* Change chips, drawn last so they sit above the band, placed together so none covers
               another where the date axis puts snapshots close. On the median alone. */}
-          {!byCat && <Customized component={<YoyChips chipRows={plot} chipValueKey="med" chipYoyKey="yoy" chipAxis="0" chipBelow />} />}
+          {/* Above the median: below it are the line that kept pace with prices and its name. */}
+          {!byCat && <Customized component={<YoyChips chipRows={plot} chipValueKey="med" chipYoyKey="yoy" chipAxis="0" />} />}
           {/* The TTC relabel's words and the reporting change's, placed together: on a phone they ran
               into one another. */}
           <Customized
@@ -259,7 +273,7 @@ export function TrendsPanel() {
 
       {/* Taller (D17): at 70px its ticks were "0 12000 24000". */}
       <ResponsiveContainer width="100%" height={180}>
-        <ComposedChart data={plot} syncId="explore-trend" margin={{ left: 12, right: 16, top: 16, bottom: 0 }}>
+        <ComposedChart data={plot} syncId="explore-trend" margin={{ left: 12, right: 16, top: 16, bottom: 0 }} className="trend-headcount-chart">
           <CartesianGrid {...GRID} />
           <XAxis {...axis} tick={AXIS_TICK} tickMargin={10} height={34} />
           <YAxis tickFormatter={fmtCount}
@@ -287,9 +301,9 @@ export function TrendsPanel() {
         </ComposedChart>
       </ResponsiveContainer>
       <Text size="xs" c="dimmed" mt={4}>
-        {dollarMode === 'real'
-          ? `Shown in ${REAL_BASE_YEAR} dollars (inflation-adjusted, approx.).`
-          : 'Nominal dollars (not inflation-adjusted).'}
+        {!byCat
+          ? `The dash-dot line: the ${monthLabel(plot[0]?.id) || 'first'} median grown with U.S. consumer prices (CPI-U), what it would take to buy the same at each snapshot.`
+          : 'Dollars as paid.'}
         {periodFrom && periodTo ? ` Shaded: ${periodFrom.label} → ${periodTo.label}, the page's period.` : ''}
         {!byCat ? ' The band: the middle 80% of pay, the 10th to the 90th percentile.' : ''}
         {index ? ' Index: each line over its own first snapshot, × 100.' : ''}
@@ -300,9 +314,9 @@ export function TrendsPanel() {
         {byCat ? ' University Staff and some trainees appear only as codes before Apr 2024, so their lines start there.' : ''}
       </Text>
       <ChartData
-        caption={dollarMode === 'real' ? `${med}, headcount & renewable staff over time (in ${REAL_BASE_YEAR} dollars)` : `${med}, headcount & renewable staff over time`}
-        columns={['Snapshot', med, 'Change vs previous snapshot', 'Headcount', 'Renewable', '10th percentile', '90th percentile', ...(byCat ? CATS : [])]}
-        rows={plot.map((d) => [d.label, d.dollars.med, d.yoy == null ? '' : pct(d.yoy), d.hc, d.renew, d.dollars.p10, d.dollars.p90, ...(byCat ? d.dollars.cats : [])])}
+        caption={`${med}, headcount & renewable staff over time`}
+        columns={['Snapshot', med, 'Change vs previous snapshot', ...(byCat ? [] : ['Kept pace with prices']), 'Headcount', 'Renewable', '10th percentile', '90th percentile', ...(byCat ? CATS : [])]}
+        rows={plot.map((d) => [d.label, d.dollars.med, d.yoy == null ? '' : pct(d.yoy), ...(byCat ? [] : [d.dollars.prices]), d.hc, d.renew, d.dollars.p10, d.dollars.p90, ...(byCat ? d.dollars.cats : [])])}
         unit="snapshots"
         period={spanLabel(plot.map((d) => d.label))}
         about={<>

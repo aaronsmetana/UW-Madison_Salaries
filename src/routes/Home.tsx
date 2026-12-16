@@ -1,3 +1,4 @@
+import { priceChange } from '../lib/cpi';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Box, Stack, Title, Text, SimpleGrid, Tooltip, Anchor } from '@mantine/core';
@@ -447,7 +448,12 @@ export default function Home() {
     const med0 = first?.median ?? null, medNow = summary?.latest?.median ?? null, year = first?.date?.slice(0, 4);
     if (med0 == null || medNow == null || !(med0 > 0) || !year) return null;
     const lfl = summary?.latest?.median_prior ?? medNow;
-    return { up: Math.round(((lfl - med0) / med0) * 100), year, likeForLike: lfl !== medNow, from: med0, to: medNow };
+    // Prices over the same months, the first snapshot's to the latest's (lib/cpi).
+    const p = priceChange(first?.id, summary?.latest?.id);
+    return {
+      up: Math.round(((lfl - med0) / med0) * 100), year, likeForLike: lfl !== medNow, from: med0, to: medNow,
+      prices: p == null ? null : Math.round(p * 100),
+    };
   }, [summary]);
 
   // The figures on the line under the graph, each a number and what it counts: what the page does not already
@@ -461,6 +467,11 @@ export default function Home() {
       hint: since ? `From ${usd(since.from)} to ${usd(since.to)}${since.likeForLike ? ', like for like' : ''}` : undefined,
       // On a wide screen it is beside Play, as the reason to press it: once is enough.
       only: 'phone',
+    },
+    {
+      // Prices over the same months, beside the median's rise (lib/cpi); beside Play on a wide screen too.
+      label: since ? `prices since ${since.year}` : 'prices since the first snapshot', value: since?.prices ?? null,
+      format: (n) => `${n >= 0 ? '+' : '−'}${Math.abs(n)}%`, hint: 'U.S. consumer prices (CPI-U), over the same months', only: 'phone',
     },
     { label: 'starts the top 10%', value: p90, format: usd },
     { label: 'median tenure', value: tenure, format: (n) => `${n.toFixed(1)} years` },

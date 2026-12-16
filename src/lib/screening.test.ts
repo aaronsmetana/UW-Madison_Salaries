@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { computeScreeningResults, type ScreeningSubject, type CohortMember, type PayPoint, type GradeBand } from './screening';
 
-const noReal = (amount: number) => amount; // identity toReal for tests that don't exercise erosion
+const noReal = (nominal: number) => nominal; // prices flat, for tests that don't exercise erosion
 
 function subject(overrides: Partial<ScreeningSubject> = {}): ScreeningSubject {
   return {
@@ -26,7 +26,7 @@ describe('computeScreeningResults', () => {
       payHistory: [],
       grades: [],
       minCohortN: 4,
-      toReal: noReal,
+      realChange: noReal,
     });
     expect(results).toHaveLength(1);
     const r = results[0];
@@ -44,14 +44,14 @@ describe('computeScreeningResults', () => {
       { person_key: 'p4', job_code: 'J1', comp_basis: '12 Month', pay: 90_000, tenure: 12 },
       { person_key: 'p5', job_code: 'J1', comp_basis: '12 Month', pay: 95_000, tenure: 15 },
     ];
-    const [r] = computeScreeningResults({ subjects: [subject()], cohortRows, payHistory: [], grades: [], minCohortN: 4, toReal: noReal });
+    const [r] = computeScreeningResults({ subjects: [subject()], cohortRows, payHistory: [], grades: [], minCohortN: 4, realChange: noReal });
     // The median of the five is 80,000: 60,000 is 25% below it.
     expect(r.belowMedian).toBeCloseTo(0.25, 6);
     // Three peers have less tenure than eight years; two of them are paid more.
     expect(r.lessTenuredN).toBe(3);
     expect(r.tenureInvCount).toBe(2);
     // Above the median, negative.
-    const [above] = computeScreeningResults({ subjects: [subject({ pay: 100_000 })], cohortRows, payHistory: [], grades: [], minCohortN: 4, toReal: noReal });
+    const [above] = computeScreeningResults({ subjects: [subject({ pay: 100_000 })], cohortRows, payHistory: [], grades: [], minCohortN: 4, realChange: noReal });
     expect(above.belowMedian).toBeCloseTo(-0.25, 6);
   });
 
@@ -67,7 +67,7 @@ describe('computeScreeningResults', () => {
       payHistory: [],
       grades: [],
       minCohortN: 1,
-      toReal: noReal,
+      realChange: noReal,
     });
     expect(results[0].cohortN).toBe(1); // only p2 counts
   });
@@ -84,7 +84,7 @@ describe('computeScreeningResults', () => {
       payHistory: [],
       grades: [],
       minCohortN: 1,
-      toReal: noReal,
+      realChange: noReal,
     });
     expect(results[0].cohortN).toBe(3); // all three count as the same 12-month basis
   });
@@ -106,7 +106,7 @@ describe('computeScreeningResults', () => {
         payHistory: [],
         grades: [],
         minCohortN: 1,
-        toReal: noReal,
+        realChange: noReal,
       });
       expect(results[0].cohortN, `basis ${JSON.stringify(unknown)}`).toBe(3); // all of J1, none of J2
     }
@@ -122,7 +122,7 @@ describe('computeScreeningResults', () => {
       payHistory: [],
       grades: [],
       minCohortN: 4,
-      toReal: noReal,
+      realChange: noReal,
     });
     const r = results[0];
     expect(r.tooFewPeers).toBe(true);
@@ -138,7 +138,7 @@ describe('computeScreeningResults', () => {
       payHistory: [],
       grades,
       minCohortN: 4,
-      toReal: noReal,
+      realChange: noReal,
     });
     expect(results[0].belowMarket).toBe(true);
     expect(results[0].marketCompa).toBeCloseTo(0.7, 2);
@@ -152,7 +152,7 @@ describe('computeScreeningResults', () => {
       payHistory: [],
       grades,
       minCohortN: 4,
-      toReal: noReal,
+      realChange: noReal,
     });
     expect(results[0].belowMarket).toBe(false);
   });
@@ -166,7 +166,7 @@ describe('computeScreeningResults', () => {
       payHistory: [],
       grades,
       minCohortN: 4,
-      toReal: noReal,
+      realChange: noReal,
     });
     expect(results[0].belowMarket).toBe(false);
     expect(results[0].marketCompa).toBeCloseTo(1, 6);
@@ -181,7 +181,7 @@ describe('computeScreeningResults', () => {
       payHistory: [],
       grades,
       minCohortN: 4,
-      toReal: noReal,
+      realChange: noReal,
     });
     expect(results[0].belowMarket).toBe(false);
     expect(results[0].marketCompa).toBeNull();
@@ -199,7 +199,7 @@ describe('computeScreeningResults', () => {
       payHistory: [],
       grades,
       minCohortN: 4,
-      toReal: noReal,
+      realChange: noReal,
     });
     expect(below).toMatchObject({ belowMin: true, belowMarket: false, marketCompa: null, bandRate: 44_000 });
     // Half-time on a rate above the minimum: not below it, though its pay is.
@@ -214,36 +214,53 @@ describe('computeScreeningResults', () => {
       payHistory: [],
       grades,
       minCohortN: 4,
-      toReal: noReal,
+      realChange: noReal,
     });
     expect(r).toMatchObject({ belowMin: true, belowMarket: true });
   });
 
   it('flags real-dollar erosion when nominal pay rose but real pay fell', () => {
     const payHistory: PayPoint[] = [
-      { person_key: 'subj', year: 2021, pay: 50_000 },
-      { person_key: 'subj', year: 2026, pay: 54_000 }, // +8% nominal
+      { person_key: 'subj', month: '2021-11-01', pay: 50_000 },
+      { person_key: 'subj', month: '2026-09-01', pay: 54_000 }, // +8% nominal
     ];
-    const toRealHalved = (amount: number, year: number) => (year === 2021 ? amount * 1.3 : amount); // heavy inflation since 2021
+    // Prices up 30% over the same months: +8% nominal is a real cut.
+    const pricesUp30 = (nominal: number, from: string, to: string) => (from < to ? (1 + nominal) / 1.3 - 1 : nominal);
     const results = computeScreeningResults({
       subjects: [subject()],
       cohortRows: [],
       payHistory,
       grades: [],
       minCohortN: 4,
-      toReal: toRealHalved,
+      realChange: pricesUp30,
     });
     expect(results[0].realErosion).toBe(true);
+  });
+
+  it('sets pay against prices over the same months by default, each snapshot its own month (lib/cpi)', () => {
+    // Nov 2021 → Sep 2026, prices up 21.2%: +8% is a real cut, +25% is not.
+    const run = (to: number) => computeScreeningResults({
+      subjects: [subject()], cohortRows: [], grades: [], minCohortN: 4,
+      payHistory: [{ person_key: 'subj', month: '2021-11-01', pay: 50_000 }, { person_key: 'subj', month: '2026-09-01', pay: to }],
+    })[0].realErosion;
+    expect(run(54_000)).toBe(true);
+    expect(run(62_500)).toBe(false);
+    // Mar → Sep 2026, prices up 2.0%: within one year, a 1.5% raise is still a real cut (annual averages said no).
+    const [r] = computeScreeningResults({
+      subjects: [subject()], cohortRows: [], grades: [], minCohortN: 4,
+      payHistory: [{ person_key: 'subj', month: '2026-03-01', pay: 50_000 }, { person_key: 'subj', month: '2026-09-01', pay: 50_750 }],
+    });
+    expect(r.realErosion).toBe(true);
   });
 
   it('does not flag erosion with fewer than two pay-history points', () => {
     const results = computeScreeningResults({
       subjects: [subject()],
       cohortRows: [],
-      payHistory: [{ person_key: 'subj', year: 2026, pay: 60_000 }],
+      payHistory: [{ person_key: 'subj', month: '2026-09-01', pay: 60_000 }],
       grades: [],
       minCohortN: 4,
-      toReal: noReal,
+      realChange: noReal,
     });
     expect(results[0].realErosion).toBe(false);
   });

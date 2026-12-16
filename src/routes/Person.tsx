@@ -7,7 +7,7 @@ import {
   ResponsiveContainer, ComposedChart, LineChart, Line, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid,
   ReferenceDot, ReferenceLine, ReferenceArea, Customized,
 } from 'recharts';
-import { AXIS_TICK, GRID, fmtK, fmtUsd, fmtSnapTick, chartKeys, CHART_FONT, TIP_STYLE, TIP_LABEL_STYLE, niceCurrencyTicks } from '../lib/chartStyle';
+import { AXIS_TICK, GRID, fmtK, fmtUsd, fmtSnapTick, chartKeys, CHART_FONT, TIP_STYLE, TIP_LABEL_STYLE, niceCurrencyTicks, PRICES_LINE } from '../lib/chartStyle';
 import { YoyChips, MARK_HALO } from '../components/chart/pills';
 import { snapX, snapAxisProps, reportingBreaks, KNOWN_BREAKS } from '../lib/snapTime';
 import { titleEras, sameTitleText, mainSwapped } from '../lib/payHistory';
@@ -36,12 +36,10 @@ import { personPay, TITLE_RATE, countedAppts, personActualPay, personRate, grade
 
 /** The one reporting change of a quantity: 9-month pay as its 12-month equivalent, from Sep 2025 (E9). */
 const NINE_MONTH = REPORTING_CHANGES[0];
-import { toReal, REAL_BASE_YEAR } from '../lib/cpi';
+import { keptPace, priceChange, monthLabel } from '../lib/cpi';
 import { useTray } from '../state/tray';
 import { ToolLinks } from '../components/ToolLinks';
 import { usd, num, fullName, fmtBasis, spanLabel, fmtGrade, fmtGradeBasis, fmtChange, fmtYears, hourly, legacyTitle, twelveOfNine } from '../lib/format';
-import { useDollarMode } from '../lib/dollars';
-import { RealBadge } from '../components/RealBadge';
 import { percentile, MIN_GROUP } from '../lib/stats';
 import { payWindow, sideOf } from '../lib/payWindow';
 import { useMounted, prefersReducedMotion, chartAnim, useEntrance, markTabSwitch } from '../lib/motion';
@@ -135,7 +133,7 @@ function ActiveDot({ cx, cy }: { cx?: number; cy?: number }) {
  */
 const TREND_DASH = { median: '6 4', gradeBand: '4 4', era: '2 4', typical: '2 3' } as const;
 
-function TrendLegend({ hasTitleChange, hasFte, gradeBand, mode, hasTypical = false }: { hasTitleChange: boolean; hasFte: boolean; gradeBand: { grade: number | null; min: number; max: number | null } | null; mode: 'actual' | 'rate'; hasTypical?: boolean }) {
+function TrendLegend({ hasTitleChange, hasFte, gradeBand, mode, hasTypical = false, prices = null }: { hasTitleChange: boolean; hasFte: boolean; gradeBand: { grade: number | null; min: number; max: number | null } | null; mode: 'actual' | 'rate'; hasTypical?: boolean; prices?: string | null }) {
   const item = (swatch: ReactNode, label: string) => (
     <Group gap={6} wrap="nowrap" align="center">
       {swatch}
@@ -151,6 +149,10 @@ function TrendLegend({ hasTitleChange, hasFte, gradeBand, mode, hasTypical = fal
       {item(
         <svg width={22} height={12} aria-hidden><line x1={1} y1={6} x2={21} y2={6} stroke="var(--trend-ref)" strokeWidth={2} strokeDasharray={TREND_DASH.median} /></svg>,
         'Title median — resets at each title change',
+      )}
+      {prices && item(
+        <svg width={22} height={12} aria-hidden><line x1={1} y1={6} x2={21} y2={6} {...PRICES_LINE} /></svg>,
+        `Kept pace with prices since ${prices}`,
       )}
       {hasTypical && item(
         <svg width={22} height={12} aria-hidden><line x1={1} y1={6} x2={21} y2={6} stroke="var(--guide-strong)" strokeWidth={2} strokeDasharray={TREND_DASH.typical} /></svg>,
@@ -435,9 +437,6 @@ export default function Person() {
   const campusLatest = summary?.snapshots[summary.snapshots.length - 1] ?? null;
   const departed = !!(latest && campusLatest && String(latest.snapshot_date) < String(campusLatest.date));
 
-  // Nominal (as-reported) vs real (inflation-adjusted to REAL_BASE_YEAR dollars) for the trend chart.
-  const [dollarMode, setDollarMode] = useDollarMode();
-
   // Salary trend: one point per snapshot. `salary` (the plotted line) is ACTUAL pay — the reported
   // FTE-adjusted figure (salary_fte_adjusted, falling back to rate × FTE), summed across the appointments
   // it counts (queries `personPay`: a salaried person's hourly jobs are left out, and someone holding only
@@ -498,6 +497,18 @@ export default function Person() {
     // `era` increments at each title change so the median can be drawn as disconnected per-title segments
     // (lib/payHistory `titleEras`: the TTC relabel that only re-spells a title is not one).
     const eraOf = titleEras(trend);
+    // What the first figure would have to be at each later snapshot to buy the same (lib/cpi): the line pay that
+    // kept pace with prices would draw. It carries a reporting change's factor where the pay crosses one, as the
+    // typical path does, so a 9-month member's ×11/9 in Sep 2025 reads as neither falling behind nor getting ahead.
+    const cum: number[] = [];
+    trend.forEach((t, i) => cum.push(i === 0 ? 1 : cum[i - 1] * (reportingChange(trend[i - 1].basis, t.basis)?.factor ?? 1)));
+    const firstPaid = trend.findIndex((t) => t.salary > 0);
+    const firstRated = trend.findIndex((t) => t.rate > 0);
+    const kept = (i: number, from: number, v: (t: (typeof trend)[number]) => number) => {
+      if (from < 0 || i < from) return null;
+      const k = keptPace(v(trend[from]), trend[from].id, trend[i].id);
+      return k == null ? null : k * (cum[i] / cum[from]);
+    };
     return trend.map((t, i) => {
       const era = eraOf[i];
       const medRaw = med.get(t.id) ?? null;
@@ -505,21 +516,12 @@ export default function Person() {
       const typRaw = raiseCtx.typical.get(t.id) ?? null;
       const cmp = raiseCtx.comparisons.get(t.id);
       const compare = cmp ? `${cmp.text}${cmp.title ? ` · for this title ${fmtChange(cmp.title.med)} (${num(cmp.title.n)} people)` : ''}` : null;
-      if (dollarMode !== 'real') return { ...t, med: medRaw, medRate: medRateRaw, era, typical: typRaw, compare };
-      // Real mode: convert every dollar figure to REAL_BASE_YEAR purchasing power using this snapshot's year.
-      const year = Number(String(t.date).slice(0, 4)) || REAL_BASE_YEAR;
       return {
-        ...t,
-        salary: toReal(t.salary, year),
-        rate: toReal(t.rate, year),
-        med: medRaw != null ? toReal(medRaw, year) : null,
-        medRate: medRateRaw != null ? toReal(medRateRaw, year) : null,
-        era,
-        typical: typRaw != null ? toReal(typRaw, year) : null,
-        compare,
+        ...t, med: medRaw, medRate: medRateRaw, era, typical: typRaw, compare,
+        keptActual: kept(i, firstPaid, (x) => x.salary), keptRate: kept(i, firstRated, (x) => x.rate),
       };
     });
-  }, [trend, titleMedRows, dollarMode, raiseCtx]);
+  }, [trend, titleMedRows, raiseCtx]);
 
   // Distinct title eras (for disconnected median segments) and the points where the title changes.
   const eras = useMemo(() => [...new Set(trendData.map((t) => t.era))], [trendData]);
@@ -534,8 +536,9 @@ export default function Person() {
   // different footings. There a gap row sits between the sides, so the line, its fill and its glow all
   // stop instead of drawing the ×11/9 of the Sep 2025 9-month change as a rise.
   type TrendPoint = (typeof trendData)[number];
-  type PlotRow = Omit<TrendPoint, 'salary' | 'rate' | 'fte' | 'med' | 'medRate' | 'typical'> & {
+  type PlotRow = Omit<TrendPoint, 'salary' | 'rate' | 'fte' | 'med' | 'medRate' | 'typical' | 'keptActual' | 'keptRate'> & {
     x: number; salary: number | null; rate: number | null; fte: number | null; med: number | null; medRate: number | null; typical: number | null;
+    keptActual: number | null; keptRate: number | null;
     yoyActual: number | null; yoyRate: number | null; gap?: boolean;
   };
   const trendBreaks = useMemo(() => reportingBreaks(trendData), [trendData]);
@@ -551,7 +554,7 @@ export default function Person() {
       if (prev && breaks.has(i)) {
         out.push({
           ...prev, x: (snapX(prev.date, prev.id) + x) / 2, gap: true,
-          salary: null, rate: null, fte: null, med: null, medRate: null, typical: null, yoyActual: null, yoyRate: null,
+          salary: null, rate: null, fte: null, med: null, medRate: null, typical: null, keptActual: null, keptRate: null, yoyActual: null, yoyRate: null,
         });
       }
       out.push({
@@ -662,6 +665,8 @@ export default function Person() {
   // The headline growth, like for like and on the full-time rate where the FTE moved (lib/growth): the Report
   // works it out the same way. The figure as reported is in the note under the bars.
   const { payLfl, firstFte, fteMoved, growth: growthLfl } = headlineGrowth(trend, reporting.factor);
+  // Prices over the same months as that growth: the first snapshot's to the last's (lib/cpi).
+  const spanPrices = trend.length > 1 ? priceChange(trend[0].id, trend[trend.length - 1].id) : null;
 
   // One-line career summary under the header. Only surface a prior title when it's a genuine *pre-TTC* title
   // (the person's earliest record is the pre-TTC snapshot and the title differs from now) — we can't assume the
@@ -855,6 +860,8 @@ export default function Person() {
   }, [trend, raiseCtx.typical]);
 
   const [trendMode, setTrendMode] = useState<'actual' | 'rate'>('actual');
+  // A kept-pace line needs two snapshots with a price index (lib/cpi) on the measure drawn.
+  const hasKept = trendData.filter((t) => (trendMode === 'actual' ? t.keptActual : t.keptRate) != null).length > 1;
   // The band's lines only where the line drawn is in the band's unit: a full-time rate, and the rate of the
   // graded appointment. A half-time actual-pay line under a full-time range reads as half the band below it.
   const shown = trendMode === 'rate' ? lastRate : lastSalary;
@@ -871,7 +878,7 @@ export default function Person() {
   // Fitted to the person and the title median (P22), never stretched to the band's top: a $183k maximum held a
   // $72k → $116k line flat in the lower half. The band is clipped to the plot and its top named off the chart.
   const trendTicks = useMemo(() => {
-    const vals = trendPlot.flatMap((r) => (trendMode === 'actual' ? [r.salary, r.med, ...(showTypical ? [r.typical] : [])] : [r.rate, r.medRate]));
+    const vals = trendPlot.flatMap((r) => (trendMode === 'actual' ? [r.salary, r.med, r.keptActual, ...(showTypical ? [r.typical] : [])] : [r.rate, r.medRate, r.keptRate]));
     const top = Math.max(1, ...vals.filter((v): v is number => v != null && Number.isFinite(v)));
     return moneyTicks(0, top);
   }, [trendPlot, trendMode, showTypical]);
@@ -1256,16 +1263,20 @@ export default function Person() {
                     <>
                       <GrowthBars rows={[
                         { name: retitled ? `${selfLabel}, raises` : selfLabel, value: mine, self: true, text: sgnPct(mine) },
-                        { name: 'Typical raises', value: typical, text: sgnPct(typical) },
+                        { name: 'Typical raises', value: typical, text: sgnPct(typical), kind: 'typical' },
+                        // Prices over the same months (lib/cpi), the third thing growth is read against.
+                        ...(spanPrices != null ? [{ name: 'Prices', value: spanPrices, text: sgnPct(spanPrices), kind: 'prices' as const }] : []),
                       ]} />
                       {/* What "typical" means (P6), in a line short enough for a phone's cell: the cell is a button,
                           so a glossary term inside it would be a control within a control. */}
-                      <Text size="xs" c="dimmed" mt={4} className="growth-typical">Typical: campus median, same title and FTE</Text>
+                      {/* The title change's share first, under the bars it finishes the first of. */}
                       {retitled && (
-                        <Text size="xs" c="dimmed" mt={2} className="growth-titles">
+                        <Text size="xs" c="dimmed" mt={4} className="growth-titles">
                           and {sgnPct(retitled.titles)} from {retitled.titleSteps.length === 1 ? `the title change in ${retitled.titleSteps[0]}` : `${retitled.titleSteps.length} title changes`}
                         </Text>
                       )}
+                      <Text size="xs" c="dimmed" mt={retitled ? 2 : 4} className="growth-typical">Typical: campus median, same title and FTE</Text>
+                      {spanPrices != null && <Text size="xs" c="dimmed" mt={2} className="growth-prices">Prices: U.S. consumer prices, the same months</Text>}
                     </>
                   );
                 })()}
@@ -1682,26 +1693,16 @@ export default function Person() {
         <Tabs.Panel value="trends" pt="md">
       <Card withBorder padding="lg">
         <CardTitle
-          sub={<>
-            Rate is the full-time salary; Actual pay scales it by FTE.
-            {dollarMode === 'real' ? ` Shown in ${REAL_BASE_YEAR} dollars (inflation-adjusted, approx.).` : ''}
-          </>}
+          sub="Rate is the full-time salary; Actual pay scales it by FTE."
           right={
-          <Group gap="sm" wrap="wrap">
-            <SegmentedToggle
-              value={dollarMode}
-              onChange={(v) => setDollarMode(v as 'nominal' | 'real')}
-              options={[{ id: 'nominal', label: 'Nominal' }, { id: 'real', label: `${REAL_BASE_YEAR} $` }]}
-            />
             <SegmentedToggle
               value={trendMode}
               onChange={(v) => setTrendMode(v as 'actual' | 'rate')}
               options={[{ id: 'actual', label: 'Actual pay' }, { id: 'rate', label: 'Full-time rate' }]}
             />
-          </Group>
           }
         >
-          {trendMeasure} over time{dollarMode === 'real' && <> <RealBadge /></>}
+          {trendMeasure} over time
         </CardTitle>
         {/* Hero salary chart: a ComposedChart with a gradient area + soft-glow line, faint title-era bands,
             grade-band reference lines, and per-step change chips, on a date axis. The FTE sub-chart below
@@ -1809,6 +1810,11 @@ export default function Person() {
             {showTypical && trendMode === 'actual' && raiseCtx.typical.size > 1 && (
               <Line yAxisId="pay" className="typical-line" type="linear" dataKey="typical" name="If raises had been typical" stroke="var(--guide-strong)" strokeWidth={2} strokeDasharray={TREND_DASH.typical} dot={false} connectNulls={false} isAnimationActive={false} legendType="none" />
             )}
+            {/* Pay that kept pace with prices (lib/cpi), under the pay line. */}
+            {hasKept && (
+              <Line yAxisId="pay" className="trend-prices" type="linear" dataKey={trendMode === 'actual' ? 'keptActual' : 'keptRate'} name="Kept pace with prices"
+                {...PRICES_LINE} dot={false} activeDot={false} connectNulls={false} isAnimationActive={false} legendType="none" />
+            )}
             {/* Primary line + haloed active dot. */}
             <Line yAxisId="pay" type="linear" dataKey={trendMode === 'actual' ? 'salary' : 'rate'} name={trendMeasure} stroke="var(--trend-self)" strokeWidth={2} dot activeDot={<ActiveDot />} {...chartAnim(!trendEntrance)} />
             {titleChanges.map((t) => {
@@ -1886,7 +1892,8 @@ export default function Person() {
             the step across it is not a raise.
           </Text>
         )}
-        <TrendLegend hasTitleChange={titleChanges.length > 0} hasFte={fteVaries} gradeBand={bandShown ? { grade: graded?.grade ?? null, min: bandShown.min, max: bandShown.max } : null} mode={trendMode} hasTypical={showTypical && trendMode === 'actual' && raiseCtx.typical.size > 1} />
+        <TrendLegend hasTitleChange={titleChanges.length > 0} hasFte={fteVaries} gradeBand={bandShown ? { grade: graded?.grade ?? null, min: bandShown.min, max: bandShown.max } : null} mode={trendMode} hasTypical={showTypical && trendMode === 'actual' && raiseCtx.typical.size > 1}
+          prices={hasKept ? monthLabel(trendData.find((t) => (trendMode === 'actual' ? t.keptActual : t.keptRate) != null)?.id) || null : null} />
         {/* The layers a reader adds (P23). Changes under 3% are in the tooltip and the table, not on the line (P24). */}
         {((trendMode === 'actual' && raiseCtx.typical.size > 1) || trendBand) && (
           <Group gap="xs" mt="xs" className="trend-layers">
@@ -1899,9 +1906,9 @@ export default function Person() {
           </Group>
         )}
         <ChartData
-          caption={dollarMode === 'real' ? `Pay over time (in ${REAL_BASE_YEAR} dollars)` : 'Pay over time'}
-          columns={['Snapshot', 'Actual pay', 'Full-time rate', 'Title median']}
-          rows={trendData.map((t) => [t.label, t.salary, t.rate, t.med])}
+          caption="Pay over time"
+          columns={['Snapshot', 'Actual pay', 'Full-time rate', 'Title median', ...(hasKept ? ['Actual pay that kept pace with prices'] : [])]}
+          rows={trendData.map((t) => [t.label, t.salary, t.rate, t.med, ...(hasKept ? [t.keptActual] : [])])}
           unit="snapshots"
           period={spanLabel(trendData.map((t) => t.label))}
         />

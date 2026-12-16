@@ -1,10 +1,10 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Card, Text } from '@mantine/core';
 import { ResponsiveContainer, BarChart, Bar, Cell, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine, LabelList } from 'recharts';
-import { AXIS_TICK, GRID, BAR_RADIUS, TIP_STYLE, chartKeys, CHART_FONT } from '../lib/chartStyle';
+import { AXIS_TICK, GRID, BAR_RADIUS, TIP_STYLE, chartKeys, CHART_FONT, PRICES_LINE } from '../lib/chartStyle';
 import { CardTitle } from './CardTitle';
 import { ChartData } from './ChartData';
-import { num } from '../lib/format';
+import { num, pct } from '../lib/format';
 import { chartAnim, useEntrance } from '../lib/motion';
 import { raiseBucket, raiseBucketLabel, raiseBuckets } from '../lib/raiseBuckets';
 import { niceCeil, niceStep } from '../lib/rangeScale';
@@ -13,15 +13,30 @@ import { useWidth } from '../lib/useWidth';
 /** The chart's top margin, where a capped no-change bar is cut. */
 const DIST_TOP = 24;
 
+/** A reference line's label above the plot, set to one side of its line, so two lines a bin apart keep both. */
+function sideLabel(text: string, side: 'left' | 'right' | 'middle', fill: string, className: string) {
+  return function SideLabel({ viewBox }: { viewBox?: { x?: number; y?: number } }) {
+    const x = (viewBox?.x ?? 0) + (side === 'left' ? -3 : side === 'right' ? 3 : 0);
+    return (
+      <text className={className} x={x} y={(viewBox?.y ?? 0) - 6} textAnchor={side === 'left' ? 'end' : side === 'right' ? 'start' : 'middle'}
+        fontSize={CHART_FONT} fill={fill}>{text}</text>
+    );
+  };
+}
+
 /**
  * Continuing raises in the site's 1% bins (lib/raiseBuckets), with one raise marked: the median in Divisions →
- * Changes, the usual raise on the Raises page. Every bin takes its place on the axis, empty or not.
+ * Changes, the usual raise on the Raises page. Every bin takes its place on the axis, empty or not. Beside it, the
+ * change in prices over the same months (lib/cpi), a grey dashed line: the bars left of it are raises that bought
+ * less than the pay before them.
  */
-export function RaiseDistribution({ counts, marker, title, sub, period, className }: {
+export function RaiseDistribution({ counts, marker, prices, title, sub, period, className }: {
   /** Raises per bin, as `raiseBucketSql` counts them; undefined while loading. */
   counts: readonly { bucket: number; n: number }[] | undefined;
   /** The raise the dashed line marks: `label` on the chart ("median"), `name` in the note ("median raise"). */
   marker: { value: number; label: string; name: string } | null;
+  /** The change in prices between the two snapshots' months (0.02 = up 2%), or null where it is not known. */
+  prices: number | null;
   title: ReactNode;
   /** The line under the title: which raises are counted. A title is a short phrase (CardTitle). */
   sub?: ReactNode;
@@ -62,6 +77,11 @@ export function RaiseDistribution({ counts, marker, title, sub, period, classNam
     return d.filter((r) => r.bucket === first || r.bucket === last || (r.bucket % step === 0 && r.bucket > first + 1 && r.bucket < last - 1)).map((r) => r.label);
   }, [raiseDist, distW]);
   const markerAt = marker ? raiseBucketLabel(raiseBucket(marker.value)) : null;
+  // The prices line, and the side each label sits on: away from each other, or one label for both in one bin.
+  const pricesAt = prices != null ? raiseBucketLabel(raiseBucket(prices)) : null;
+  const together = markerAt != null && markerAt === pricesAt;
+  const pricesRight = marker == null || prices == null || prices >= marker.value;
+  const MARK_INK = 'var(--mantine-color-accent-7)', PRICE_INK = 'var(--mantine-color-dimmed)';
 
   return (
     <Card
@@ -75,7 +95,10 @@ export function RaiseDistribution({ counts, marker, title, sub, period, classNam
       ref={distBoxRef}
     >
       {/* How many people the bars hold, in the line under the title, where the chart's footer said it (G18). */}
-      <CardTitle mb="sm" sub={<>{sub}{distTotal > 0 && <>{sub ? ' ' : ''}{num(distTotal)} people.</>}</>}>{title}</CardTitle>
+      {/* The prices sentence is the card's own, so both pages say it alike (lib/cpi: each snapshot's month). */}
+      <CardTitle mb="sm" sub={<>{sub}{distTotal > 0 && <>{sub ? ' ' : ''}{num(distTotal)} people.</>}{prices != null && (
+        <span className="raise-prices-note"> Prices {prices >= 0 ? 'rose' : 'fell'} {pct(Math.abs(prices))} over the same months.</span>
+      )}</>}>{title}</CardTitle>
       <ResponsiveContainer width="100%" height={240}>
         {/* Right margin for the last label, "> +20%", centred on the last bin at the plot's edge. */}
         <BarChart {...chartKeys('Raise distribution')} data={raiseDist ?? []} margin={{ left: 12, right: 24, top: DIST_TOP }} className="raise-dist">
@@ -85,9 +108,13 @@ export function RaiseDistribution({ counts, marker, title, sub, period, classNam
             ticks={distCap ? Array.from({ length: Math.round(distCap.cap / niceStep(distCap.cap / 5)) + 1 }, (_, i) => i * niceStep(distCap.cap / 5)) : undefined}
             tickFormatter={(v: number) => num(v)} />
           <Tooltip formatter={(v: number) => [num(v), 'People']} cursor={{ fill: 'var(--mantine-color-default-hover)' }} contentStyle={TIP_STYLE} />
+          {pricesAt && !together && (
+            <ReferenceLine x={pricesAt} className="raise-prices-line" stroke={PRICES_LINE.stroke} strokeDasharray={PRICES_LINE.strokeDasharray}
+              label={sideLabel('prices', markerAt ? (pricesRight ? 'right' : 'left') : 'middle', PRICE_INK, 'raise-prices-label')} />
+          )}
           {markerAt && (
-            <ReferenceLine x={markerAt} stroke="var(--mantine-color-accent-6)" strokeDasharray="3 3"
-              label={{ value: marker!.label, position: 'top', fontSize: CHART_FONT, fill: 'var(--mantine-color-accent-7)' }} />
+            <ReferenceLine x={markerAt} className="raise-marker-line" stroke="var(--mantine-color-accent-6)" strokeDasharray="3 3"
+              label={sideLabel(together ? `${marker!.label} · prices` : marker!.label, together || !pricesAt ? 'middle' : pricesRight ? 'left' : 'right', MARK_INK, 'raise-marker-label')} />
           )}
           <Bar
             {...chartAnim(!entrance)}
@@ -146,7 +173,8 @@ export function RaiseDistribution({ counts, marker, title, sub, period, classNam
         about={<>
           1% bins of raises as this site prints them, to a tenth of a percent: "+3%" is a raise above 2.0% up to 3.0%,
           and "0%" is pay that did not move. Changes past −10% or +20% are gathered at the ends. Green = raise,
-          red = cut, grey = no change{marker ? `; the dashed line marks the ${marker.name}` : ''}.
+          red = cut, grey = no change{marker ? `; the dashed line marks the ${marker.name}` : ''}{prices != null ? `; the grey dash-dot line, the
+          change in U.S. consumer prices (CPI-U) between the two snapshots' months` : ''}.
         </>}
       />
     </Card>

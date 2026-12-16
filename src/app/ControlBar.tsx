@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { useMatch, useSearchParams } from 'react-router-dom';
-import { useDollarMode } from '../lib/dollars';
 import { Group, Select, Text, Badge, Button, Paper, Combobox, useCombobox, InputBase, Drawer, Stack } from '@mantine/core';
 import { IconBuildingBank, IconCalendar, IconSearch, IconRefresh, IconAdjustmentsHorizontal } from '@tabler/icons-react';
 import { useControls, METRIC_LABEL, scopeLabel, FILTER_PARAMS, type Scope } from '../state/controls';
@@ -15,9 +14,7 @@ import { dropdownProps, DROPDOWN_TIERS } from '../lib/selectProps';
 import { ICON } from '../lib/ui';
 import { CopyLinkButton } from '../components/CopyLinkButton';
 import { PayMeasure } from '../components/PayMeasure';
-import { SegmentedToggle } from '../components/SegmentedToggle';
 import { usePeriod } from '../lib/period';
-import { REAL_BASE_YEAR } from '../lib/cpi';
 
 /**
  * Scope / division picker. A Combobox (not a plain Select) so the floating menu can open wider than the
@@ -122,17 +119,14 @@ function ScopeMenu({ scope, setScope, options, label }: {
  * FTE-adjusted pay). Two layouts: the persistent header strip (default), and an `inline` panel that
  * pages can drop into their own content (used on Compare) so the controls anchor to the data below.
  */
-export function ControlBar({ inline = false, period = false, dollars = false }: {
+export function ControlBar({ inline = false, period = false }: {
   inline?: boolean;
   /** The page's period (D1): a "from" picker before the snapshot, which is the period's end (lib/period). */
   period?: boolean;
-  /** Nominal or inflation-adjusted dollars, for every figure on the page that has both (D2). */
-  dollars?: boolean;
 }) {
   const { scope, setScope, metric, activeSnapshot, setActiveSnapshot, filters } = useControls();
   const [params, setParams] = useSearchParams();
   const { from, to, earlier, setPeriod } = usePeriod();
-  const [dollarMode, setDollarMode] = useDollarMode();
   const [sheet, setSheet] = useState(false);
   const { data: summary } = useSummary();
   const snapshots = summary?.snapshots ?? [];
@@ -192,7 +186,7 @@ export function ControlBar({ inline = false, period = false, dollars = false }: 
   // something is set (D5): a disabled Reset sat on screen on every visit. One change to the address, not four: each
   // setter rewrote it from the same starting point, so only the last one stuck.
   const filterCount = Object.values(filters).reduce((a, v) => a + v.length, 0);
-  const changed = [!locked && scope.kind !== 'all', activeSnapshot != null, params.has('dollars'), period && params.has('from'), params.has('metric'), filterCount > 0]
+  const changed = [!locked && scope.kind !== 'all', activeSnapshot != null, period && params.has('from'), params.has('metric'), filterCount > 0]
     .filter(Boolean).length;
   const atDefaults = changed === 0;
   const resetView = atDefaults ? null : (
@@ -203,7 +197,7 @@ export function ControlBar({ inline = false, period = false, dollars = false }: 
       leftSection={<IconRefresh size={ICON.compact} />}
       onClick={() => setParams((prev) => {
         const n = new URLSearchParams(prev);
-        for (const k of ['school', 'dept', 'snap', 'from', 'metric', 'dollars', ...FILTER_PARAMS]) n.delete(k);
+        for (const k of ['school', 'dept', 'snap', 'from', 'metric', ...FILTER_PARAMS]) n.delete(k);
         return n;
       }, { replace: true })}
     >
@@ -271,14 +265,6 @@ export function ControlBar({ inline = false, period = false, dollars = false }: 
         />
       </Group>
       <PayMeasure />
-      {dollars && (
-        <SegmentedToggle
-          size="xs"
-          value={dollarMode}
-          onChange={(v) => setDollarMode(v as 'nominal' | 'real')}
-          options={[{ id: 'nominal', label: 'Nominal' }, { id: 'real', label: `${REAL_BASE_YEAR} $` }]}
-        />
-      )}
     </>
   );
 

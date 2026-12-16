@@ -77,7 +77,8 @@ test("the person's place in the spread is marked where their pay is, and the gro
     track: r.querySelector('.growth-bar-track')!.getBoundingClientRect().width,
     v: Number(r.querySelector('.growth-bar-value')!.textContent!.replace(/[+%−]/g, '')),
   })));
-  expect(bars.length).toBe(2);
+  // The person, typical raises, and prices over the same months (lib/cpi).
+  expect(bars.length).toBe(3);
   const most = Math.max(...bars.map((b) => Math.abs(b.v)));
   for (const b of bars) expect(Math.abs(b.w - (b.track * Math.abs(b.v)) / most), `a bar of ${b.v}% is drawn ${b.w}px of ${b.track}px`).toBeLessThanOrEqual(1.5);
 });
