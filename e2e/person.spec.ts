@@ -873,27 +873,42 @@ test('the header adds a person to the compare set and takes them out again', asy
 const AARON = 'aaronsmetana|2014-10-15';
 
 /**
- * The person's table opens on the nine people round them (four either side), not on the top 25 or on everyone
- * in a scroll box; a filter finds anyone by name, school or department, and "Show all" lists every row in the
- * page. Each row's "vs." is their pay less the subject's, signed; a same-school row has the green dot and no
- * tint; the subject's row is tinted and marked "Viewing".
+ * The person's table lists everyone with the title in a box of its own (the user's call, 2026-12-15, over "Show
+ * all"), which opens with the subject's row in its middle and scrolls only itself; its column heads stay at its
+ * top. A filter finds anyone by name, school or department, from the top of the box. Each row's "vs." is their
+ * pay less the subject's, signed; a same-school row has its tag and no tint; the subject's row is tinted and
+ * marked "Viewing".
  */
-test("the person's table: nine round them, a filter, Show all, and each row against them", async ({ page }) => {
+test("the person's table: everyone in a box that opens on them, a filter, and each row against them", async ({ page }) => {
   await page.goto(`./person/${encodeURIComponent(AARON)}`);
   const card = page.locator('.peer-table-card');
+  const box = card.locator('.peer-scroll');
   const rows = card.locator('tbody tr');
-  await expect(rows).toHaveCount(9, { timeout: 60_000 });
-  await expect(rows.nth(4)).toHaveClass(/row-this/);
-  await expect(rows.nth(4)).toContainText('Viewing');
-  await expect(card.locator('.peer-foot')).toContainText(/Showing 9 of \d+ around Aaron/);
-  await expect(card.locator('.mantine-ScrollArea-root')).toHaveCount(0);
+  await expect(card.locator('tr.row-this')).toBeVisible({ timeout: 60_000 });
+  const [, rank, total] = (await card.innerText()).replace(/,/g, '').match(/ranks #(\d+) of (\d+)/)!.map(Number);
+  await expect(rows).toHaveCount(total);
+  const self = rows.nth(rank - 1);
+  await expect(self).toHaveClass(/row-this/);
+  await expect(self).toContainText('Viewing');
+  await expect(card.getByRole('button', { name: /^Show all/ })).toHaveCount(0);
+  // In the box's middle, below its head; the box scrolled to it, the page did not.
+  const centred = () => box.evaluate((b) => {
+    const r = b.querySelector('tr.row-this')!.getBoundingClientRect(), h = b.querySelector('thead')!.getBoundingClientRect(), o = b.getBoundingClientRect();
+    return Math.round((r.top + r.bottom) / 2 - (h.bottom + o.bottom) / 2);
+  });
+  expect(Math.abs(await centred()), "the subject's row is not in the middle of the box").toBeLessThanOrEqual(3);
+  expect(await box.evaluate((b) => b.scrollTop)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.scrollY), 'opening the box scrolled the page').toBe(0);
+  // Scrolled, the heads stay at its top.
+  await box.evaluate((b) => { b.scrollTop += 300; });
+  expect(await box.evaluate((b) => Math.round(b.querySelector('thead')!.getBoundingClientRect().top - b.getBoundingClientRect().top))).toBeLessThanOrEqual(1);
   const money = (t: string) => Number(t.replace(/[^\d]/g, '')) * (t.includes('−') ? -1 : 1);
-  const self = money(await rows.nth(4).locator('td').nth(4).innerText());
-  for (const i of [0, 8]) {
+  const selfPay = money(await self.locator('td').nth(4).innerText());
+  for (const i of [rank - 1 - 4, rank - 1 + 4].filter((i) => i >= 0 && i < total)) {
     const pay = money(await rows.nth(i).locator('td').nth(4).innerText());
     const vs = money(await rows.nth(i).locator('td.peer-vs').innerText());
     // To the dollar: each figure on the row is rounded for display.
-    expect(Math.abs(vs - (pay - self)), `row ${i}: vs. is not their pay less Aaron's`).toBeLessThanOrEqual(1);
+    expect(Math.abs(vs - (pay - selfPay)), `row ${i}: vs. is not their pay less Aaron's`).toBeLessThanOrEqual(1);
   }
   // Same school: a "Same school" tag, never a tint.
   const school = await rows.evaluateAll((trs) => trs.filter((tr) => tr.querySelector('.same-school-tag')).map((tr) => ({
@@ -904,16 +919,55 @@ test("the person's table: nine round them, a filter, Show all, and each row agai
   await page.mouse.move(1, 1);
   const plain = await rows.nth(0).locator('td').first().evaluate((td) => getComputedStyle(td).backgroundColor);
   for (const r of school) expect(r.bg, 'a same-school row is tinted').toBe(plain);
-  // The filter: by school.
+  // The filter: by school, its matches from the top of the box, and how many of everyone they are.
   await card.getByRole('textbox', { name: /Filter the people/ }).fill('information technology');
   const filtered = await rows.allInnerTexts();
   expect(filtered.length).toBeGreaterThan(1);
   for (const t of filtered) expect(t.toLowerCase()).toContain('information technology');
+  expect(await box.evaluate((b) => b.scrollTop)).toBe(0);
+  await expect(card.locator('.peer-foot')).toHaveText(`Showing ${filtered.length} of ${total} matching`);
+  // Cleared: everyone again, the box back on the subject.
   await card.getByRole('textbox', { name: /Filter the people/ }).fill('');
-  // Show all: every row, in the page.
-  await card.getByRole('button', { name: 'Show all' }).click();
-  const all = Number((await card.locator('.peer-foot').innerText()).match(/Showing all (\d+)/)![1]);
-  await expect(rows).toHaveCount(all);
+  await expect(rows).toHaveCount(total);
+  await expect(card.locator('.peer-foot')).toHaveCount(0);
+  expect(Math.abs(await centred())).toBeLessThanOrEqual(3);
+});
+
+/**
+ * A title of more than a hundred (Professor, 1,275 in Sep 2026) is drawn a hundred rows at a time: those round the
+ * subject, then a hundred more as the box nears either end, the rows in view staying where they were when rows are
+ * added above them, until every one is there. All 1,275 at once took 0.4 s to draw, and again for each sort.
+ */
+test("a long title's box draws a hundred round the subject, and the rest as it is scrolled", async ({ page }) => {
+  await page.goto(`./person/${encodeURIComponent('jeremystoddard|2019-01-04')}`);
+  const card = page.locator('.peer-table-card');
+  const box = card.locator('.peer-scroll');
+  const rows = card.locator('tbody tr.peer-row');
+  await expect(card.locator('tr.row-this')).toBeVisible({ timeout: 60_000 });
+  const [, rank, total] = (await card.innerText()).replace(/,/g, '').match(/ranks #(\d+) of (\d+)/)!.map(Number);
+  expect(total).toBeGreaterThan(300);
+  await expect(rows).toHaveCount(100);
+  const ranks = () => rows.evaluateAll((trs) => trs.map((tr) => Number(tr.querySelector('td')!.textContent)));
+  const first = (await ranks())[0];
+  expect(rank - first, 'the hundred are not round the subject').toBe(50);
+  // Near the top: a hundred more above, and the row at the box's top edge stays where it was.
+  const before = await box.evaluate((b) => {
+    b.scrollTop = 120;
+    const top = b.getBoundingClientRect().top + b.querySelector('thead')!.getBoundingClientRect().height;
+    const r = [...b.querySelectorAll('tr.peer-row')].find((tr) => tr.getBoundingClientRect().bottom > top)!;
+    return { rank: r.querySelector('td')!.textContent, y: r.getBoundingClientRect().top };
+  });
+  await expect.poll(async () => (await ranks())[0]).toBe(first - 100);
+  const after = await box.evaluate((b, want) => [...b.querySelectorAll('tr.peer-row')].find((tr) => tr.querySelector('td')!.textContent === want)!.getBoundingClientRect().top, before.rank);
+  expect(Math.abs(after - before.y), 'rows added above moved the rows in view').toBeLessThanOrEqual(2);
+  // To the end, a hundred at a time, every rank once and in order.
+  await expect.poll(async () => {
+    await box.evaluate((b) => { b.scrollTop = b.scrollHeight; });
+    const r = await ranks();
+    return r[r.length - 1];
+  }, { timeout: 30_000 }).toBe(total);
+  const r = await ranks();
+  expect(r.every((v, i) => i === 0 || v === r[i - 1] + 1), 'a rank is missing or out of order').toBe(true);
 });
 
 /** Every table: no zebra stripes — a soft rule between rows — and a head on the subtle ground, the sorted column in ink. */

@@ -1,6 +1,6 @@
 import { PersonSkeleton } from '../components/PersonSkeleton';
 import { PersonNotFound } from '../components/PersonNotFound';
-import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type UIEvent } from 'react';
 import { useParams, useNavigate, useSearchParams, Link, Navigate } from 'react-router-dom';
 import { Stack, Title, Text, Group, Button, Card, Table, Alert, Anchor, NumberInput, TextInput, Tabs, Popover, Skeleton, VisuallyHidden, Slider, Input, Chip, Badge } from '@mantine/core';
 import {
@@ -18,7 +18,6 @@ import { useWidth } from '../lib/useWidth';
 import { useRaiseContext } from '../lib/raiseContext';
 import { GapBreakdown } from '../components/GapBreakdown';
 import { FoldRow, useFolded } from '../components/FoldRow';
-import { ShowAll, pageOf } from '../components/ShowAll';
 import { StartingGroup } from '../components/StartingGroup';
 import { PayBandNote } from '../components/PayBandNote';
 import { raiseStepsSql, annualized, MIN_TITLE_STEP, type RaiseStep } from '../lib/raises';
@@ -292,6 +291,91 @@ interface PeerStats {
 }
 interface PeerRow { person_key: string; fn: string | null; ln: string | null; school: string | null; department: string | null; tenure: number | null; pay: number }
 type PeerSortKey = 'name' | 'school' | 'tenure' | 'salary';
+
+interface PeerActions {
+  point: (key: string, on: boolean) => void;
+  open: (key: string) => void;
+  add: (p: PeerRow) => void;
+  remove: (key: string) => void;
+}
+
+/** One person in "Others with this title", and on a phone the line folded under them. Memoised: the box draws a
+ *  hundred rows at a time and grows, and pointing lights a row, so each row redraws only for its own change. */
+const PeerTableRow = memo(function PeerTableRow({ p, rank, isYou, inTray, sameSchool, vsText, pointed, folded, name, selfLabel, act }: {
+  p: PeerRow; rank: number; isYou: boolean; inTray: boolean; sameSchool: boolean; vsText: string | null;
+  pointed: boolean; folded: boolean; name: string; selfLabel: string; act: PeerActions;
+}) {
+  const open = () => { if (!isYou) act.open(p.person_key); };
+  return (
+    <>
+      <Table.Tr
+        className={`peer-row${isYou ? ' row-this' : ''}`}
+        // Pointing at a row points at the person in both charts above; the charts point back.
+        data-pointed={pointed || undefined}
+        onMouseEnter={() => act.point(p.person_key, true)}
+        onMouseLeave={() => act.point(p.person_key, false)}
+        // Mouse convenience only — the name below is a real link, so keyboard/screen-reader
+        // users have a proper, unambiguous way in (a `role="button"` row would otherwise
+        // nest one interactive element inside another around the add button in the last cell).
+        onClick={open}
+        style={{ cursor: isYou ? 'default' : 'pointer' }}
+      >
+        <Table.Td ta="right" c="dimmed" data-fold>{rank}</Table.Td>
+        <Table.Td>
+          {/* Its own block, so the name is a line by itself and not a link inside the
+              folded text below it (which axe then required to differ by more than colour). */}
+          <div>
+            {isYou ? (
+              <Text span size="sm" fw={700}>{fullName(p.fn, p.ln) || '—'}</Text>
+            ) : (
+              <Anchor component={Link} to={`/person/${encodeURIComponent(p.person_key)}`} size="sm" c="accent" underline="hover" onClick={(e) => e.stopPropagation()}>
+                {fullName(p.fn, p.ln) || '—'}
+              </Anchor>
+            )}
+            {isYou && <span className="viewing-pill">Viewing</span>}
+          </div>
+        </Table.Td>
+        <Table.Td data-fold title={sameSchool ? `Same school as ${name}` : undefined}>
+          <div className="peer-school">
+            <Text span size="sm" lineClamp={1}>{p.school ?? '—'}</Text>
+            {/* Said in words (P14): it was an 8px dot keyed in a footnote under the table. */}
+            {sameSchool && <span className="cat-tag same-school-tag">Same school</span>}
+          </div>
+          {p.department && <Text size="xs" c="var(--text-faint)" lineClamp={1} className="peer-dept">{p.department}</Text>}
+        </Table.Td>
+        <Table.Td data-fold ta="right" fw={isYou ? 700 : undefined}>{p.tenure != null ? fmtYears(Math.max(0, p.tenure)) : '—'}</Table.Td>
+        <Table.Td ta="right" fw={isYou ? 700 : 600}>
+          {usd(p.pay)}
+        </Table.Td>
+        <Table.Td ta="right" data-fold c="dimmed" className="peer-vs">
+          {vsText ?? '—'}
+        </Table.Td>
+        <Table.Td ta="right">
+          {isYou ? (
+            <Text span size="xs" c="dimmed" className="peer-in-set">{inTray ? '✓ In set' : ''}</Text>
+          ) : (
+            <TrayButton
+              inTray={inTray}
+              name={fullName(p.fn, p.ln)}
+              stopPropagation
+              onAdd={() => act.add(p)}
+              onRemove={() => act.remove(p.person_key)}
+            />
+          )}
+        </Table.Td>
+      </Table.Tr>
+      {/* On a phone: rank, school and department across the row's width, and the difference (P13). */}
+      {folded && (
+        <FoldRow span={7} className={isYou ? 'row-this' : undefined} onClick={open}
+          pointed={pointed}
+          onPoint={(on) => act.point(p.person_key, on)}
+          aside={vsText != null ? `${vsText} vs. ${selfLabel}` : undefined}>
+          #{rank} · {[p.school, p.department].filter(Boolean).join(' · ') || '—'}
+        </FoldRow>
+      )}
+    </>
+  );
+});
 
 export default function Person() {
   // Scopes this page's chart <defs>. An SVG id is document-global, so a literal here would collide
@@ -794,10 +878,10 @@ export default function Person() {
   const trendTop = trendTicks[trendTicks.length - 1] ?? 0;
   const bandShown = showBand && trendBand ? trendBand : null;
 
-  // The table opens on the people round the subject (AROUND either side of them), with the rest one "Show all"
-  // away, and a filter over name, school and department; no scroll box inside the page (G11). It used to open
-  // on the top 25, or on everyone in a 460px scroll box centred on the subject.
-  const [showAllPeers, setShowAllPeers] = useState(false);
+  // Everyone with the title, in a box of their own that opens with the subject's row in its middle, and a filter
+  // over name, school and department (the user's call, 2026-12-15). From October it opened on the nine round the
+  // subject with the rest a "Show all" away, under G11's one-scroll-per-page rule; the reader wanted to scroll
+  // through the people round them, which is what the box was for.
   const [peerFilter, setPeerFilter] = useState('');
   const [peerSort, setPeerSort] = useState<SortState<PeerSortKey>>({ key: 'salary', dir: 'desc' });
   // The table's own display order (independent of cohortRank, which stays a fixed pay-rank stat for
@@ -816,7 +900,6 @@ export default function Person() {
     });
     return arr;
   }, [cohortList, peerSort, pileShown, payWin]);
-  const subjectIndexInSort = useMemo(() => sortedCohort.findIndex((p) => p.person_key === key), [sortedCohort, key]);
   const peerQuery = peerFilter.trim().toLowerCase();
   const filteredPeers = useMemo(
     () => (peerQuery
@@ -824,17 +907,62 @@ export default function Person() {
       : sortedCohort),
     [sortedCohort, peerQuery],
   );
-  const AROUND = 4;
-  const windowed = !peerQuery && !pileShown && !showAllPeers && sortedCohort.length > 2 * AROUND + 1;
-  // Everyone, or everyone matching, a hundred a page (I6): Professor's 1,251 drew at once.
-  const [peerPg, setPeerPg] = useState(1);
-  useEffect(() => setPeerPg(1), [peerQuery, pileShown, showAllPeers, peerSort, key]);
-  const peerPaged = useMemo(() => pageOf(filteredPeers, true, peerPg), [filteredPeers, peerPg]);
-  const visiblePeers = useMemo(() => {
-    if (!windowed) return peerPaged.shown;
-    const start = subjectIndexInSort < 0 ? 0 : Math.max(0, Math.min(sortedCohort.length - (2 * AROUND + 1), subjectIndexInSort - AROUND));
-    return sortedCohort.slice(start, start + 2 * AROUND + 1);
-  }, [windowed, peerPaged, sortedCohort, subjectIndexInSort]);
+  // Each row's place in the table's order (its #), looked up once: Professor lists 1,251.
+  const peerRank = useMemo(() => new Map(sortedCohort.map((p, i) => [p.person_key, i + 1])), [sortedCohort]);
+  // A hundred rows are drawn at a time, from round the subject (or from the top, for a filter's matches), and a
+  // hundred more as the box nears either end of them: Professor's 1,251 took 0.4 s to draw, and again for every
+  // sort and every letter typed in the filter.
+  // A row's presses, one object for the page's life, so a row is drawn again only when its own figures or marks
+  // change (PeerTableRow is memoised): a hundred rows added to the box no longer redraw the ones already there.
+  const peerActNow = useRef({ nav, add, remove });
+  peerActNow.current = { nav, add, remove };
+  const peerAct = useMemo<PeerActions>(() => ({
+    point: (k, on) => setPointed((cur) => (on ? k : cur === k ? null : cur)),
+    open: (k) => peerActNow.current.nav(`/person/${encodeURIComponent(k)}`),
+    add: (p) => peerActNow.current.add({ type: 'person', id: p.person_key, label: fullName(p.fn, p.ln) }),
+    remove: (k) => peerActNow.current.remove(k),
+  }), []);
+  const PEER_CHUNK = 100;
+  const peerBoxRef = useRef<HTMLDivElement>(null);
+  const [peerGrown, setPeerGrown] = useState<{ of: readonly PeerRow[]; lo: number; hi: number } | null>(null);
+  const [peerLo, peerHi] = useMemo((): [number, number] => {
+    if (peerGrown && peerGrown.of === filteredPeers) return [peerGrown.lo, peerGrown.hi];
+    const at = peerQuery ? -1 : filteredPeers.findIndex((p) => p.person_key === key);
+    const lo = at < 0 ? 0 : Math.max(0, Math.min(filteredPeers.length - PEER_CHUNK, at - PEER_CHUNK / 2));
+    return [lo, Math.min(filteredPeers.length, lo + PEER_CHUNK)];
+  }, [peerGrown, filteredPeers, peerQuery, key]);
+  const visiblePeers = useMemo(() => filteredPeers.slice(peerLo, peerHi), [filteredPeers, peerLo, peerHi]);
+  const peerAbove = useRef<number | null>(null);
+  const onPeerScroll = (e: UIEvent<HTMLDivElement>) => {
+    const box = e.currentTarget, near = 600;
+    if (peerHi < filteredPeers.length && box.scrollTop + box.clientHeight > box.scrollHeight - near) {
+      setPeerGrown({ of: filteredPeers, lo: peerLo, hi: Math.min(filteredPeers.length, peerHi + PEER_CHUNK) });
+    } else if (peerLo > 0 && box.scrollTop < near && peerAbove.current == null) {
+      peerAbove.current = box.scrollHeight;
+      setPeerGrown({ of: filteredPeers, lo: Math.max(0, peerLo - PEER_CHUNK), hi: peerHi });
+    }
+  };
+  // Rows added above the ones in view push them down by their height: the box scrolls by as much, so they stay put.
+  useLayoutEffect(() => {
+    const box = peerBoxRef.current;
+    if (!box || peerAbove.current == null) return;
+    box.scrollTop += box.scrollHeight - peerAbove.current;
+    peerAbove.current = null;
+  }, [peerLo]);
+  // The box scrolls itself, never the page: to the subject's row, in the middle, whenever the list is drawn anew
+  // round them (the page opens, a sort, a pile shown or put back, the Overview tab opened), and to the top for a
+  // filter's matches.
+  const peersReady = !!(peer && peers && peers.length > 1);
+  useLayoutEffect(() => {
+    const box = peerBoxRef.current;
+    if (!box) return;
+    peerAbove.current = null;
+    const row = peerQuery ? null : box.querySelector<HTMLTableRowElement>('tr.row-this');
+    if (!row) { box.scrollTop = 0; return; }
+    const head = box.querySelector('thead')?.getBoundingClientRect().height ?? 0;
+    const b = box.getBoundingClientRect(), r = row.getBoundingClientRect();
+    box.scrollTop += r.top - b.top - head - (box.clientHeight - head - r.height) / 2;
+  }, [peersReady, filteredPeers, peerQuery, tab]);
   const selfPeerPay = useMemo(() => cohortList.find((p) => p.person_key === key)?.pay ?? null, [cohortList, key]);
   // A pile pressed on the strip lists its people here, and brings the table into view; pressed again,
   // everyone is back.
@@ -1305,7 +1433,9 @@ export default function Person() {
                     <Button variant="subtle" size="compact-xs" onClick={() => setPileShown(0)}>Show everyone</Button>
                   </Group>
                 )}
-                <Table miw={760} className="fold-table peer-table">
+                <div className="peer-scroll" ref={peerBoxRef} onScroll={onPeerScroll} tabIndex={0} role="region" data-own-scroll="everyone with the title"
+                  aria-label={`Everyone with this title, ${num(filteredPeers.length)} ${filteredPeers.length === 1 ? 'person' : 'people'}`}>
+                <Table miw={760} stickyHeader stickyHeaderOffset={0} className="fold-table peer-table">
                   <Table.Thead>
                     <Table.Tr>
                       <Table.Th w={48} ta="right" data-fold>#</Table.Th>
@@ -1320,110 +1450,26 @@ export default function Person() {
                   <Table.Tbody>
                     {visiblePeers.map((p) => {
                       const isYou = p.person_key === key;
-                      const inTray = has(p.person_key);
-                      const sameSchool = !isYou && !!p.school && p.school === latest?.school;
-                      const rank = sortedCohort.indexOf(p) + 1;
                       const vs = !isYou && selfPeerPay != null ? p.pay - selfPeerPay : null;
-                      const vsText = vs == null ? null : `${vs > 0 ? '+' : vs < 0 ? '−' : ''}${usd(Math.abs(vs))}`;
-                      const open = () => !isYou && nav(`/person/${encodeURIComponent(p.person_key)}`);
                       return (
-                        <Fragment key={p.person_key}>
-                        <Table.Tr
-                          className={`peer-row${isYou ? ' row-this' : ''}`}
-                          // Pointing at a row points at the person in both charts above; the charts point back.
-                          data-pointed={pointed === p.person_key || undefined}
-                          onMouseEnter={() => setPointed(p.person_key)}
-                          onMouseLeave={() => setPointed((k) => (k === p.person_key ? null : k))}
-                          // Mouse convenience only — the name below is a real link, so keyboard/screen-reader
-                          // users have a proper, unambiguous way in (a `role="button"` row would otherwise
-                          // nest one interactive element inside another around the add button in the last cell).
-                          onClick={open}
-                          style={{ cursor: isYou ? 'default' : 'pointer' }}
-                        >
-                          <Table.Td ta="right" c="dimmed" data-fold>{rank}</Table.Td>
-                          <Table.Td>
-                            {/* Its own block, so the name is a line by itself and not a link inside the
-                                folded text below it (which axe then required to differ by more than colour). */}
-                            <div>
-                              {isYou ? (
-                                <Text span size="sm" fw={700}>{fullName(p.fn, p.ln) || '—'}</Text>
-                              ) : (
-                                <Anchor component={Link} to={`/person/${encodeURIComponent(p.person_key)}`} size="sm" c="accent" underline="hover" onClick={(e) => e.stopPropagation()}>
-                                  {fullName(p.fn, p.ln) || '—'}
-                                </Anchor>
-                              )}
-                              {isYou && <span className="viewing-pill">Viewing</span>}
-                            </div>
-                          </Table.Td>
-                          <Table.Td data-fold title={sameSchool ? `Same school as ${name}` : undefined}>
-                            <div className="peer-school">
-                              <Text span size="sm" lineClamp={1}>{p.school ?? '—'}</Text>
-                              {/* Said in words (P14): it was an 8px dot keyed in a footnote under the table. */}
-                              {sameSchool && <span className="cat-tag same-school-tag">Same school</span>}
-                            </div>
-                            {p.department && <Text size="xs" c="var(--text-faint)" lineClamp={1} className="peer-dept">{p.department}</Text>}
-                          </Table.Td>
-                          <Table.Td data-fold ta="right" fw={isYou ? 700 : undefined}>{p.tenure != null ? fmtYears(Math.max(0, p.tenure)) : '—'}</Table.Td>
-                          <Table.Td ta="right" fw={isYou ? 700 : 600}>
-                            {usd(p.pay)}
-                          </Table.Td>
-                          <Table.Td ta="right" data-fold c="dimmed" className="peer-vs">
-                            {vsText ?? '—'}
-                          </Table.Td>
-                          <Table.Td ta="right">
-                            {isYou ? (
-                              <Text span size="xs" c="dimmed" className="peer-in-set">{inTray ? '✓ In set' : ''}</Text>
-                            ) : (
-                              <TrayButton
-                                inTray={inTray}
-                                name={fullName(p.fn, p.ln)}
-                                stopPropagation
-                                onAdd={() => add({ type: 'person', id: p.person_key, label: fullName(p.fn, p.ln) })}
-                                onRemove={() => remove(p.person_key)}
-                              />
-                            )}
-                          </Table.Td>
-                        </Table.Tr>
-                        {/* On a phone: rank, school and department across the row's width, and the difference (P13). */}
-                        {folded && (
-                          <FoldRow span={7} className={isYou ? 'row-this' : undefined} onClick={open}
-                            pointed={pointed === p.person_key}
-                            onPoint={(on) => setPointed((k) => (on ? p.person_key : k === p.person_key ? null : k))}
-                            aside={vsText != null ? `${vsText} vs. ${selfLabel}` : undefined}>
-                            #{rank} · {[p.school, p.department].filter(Boolean).join(' · ') || '—'}
-                          </FoldRow>
-                        )}
-                        </Fragment>
+                        <PeerTableRow key={p.person_key} p={p} rank={peerRank.get(p.person_key) ?? 0} isYou={isYou}
+                          inTray={has(p.person_key)} sameSchool={!isYou && !!p.school && p.school === latest?.school}
+                          vsText={vs == null ? null : `${vs > 0 ? '+' : vs < 0 ? '−' : ''}${usd(Math.abs(vs))}`}
+                          pointed={pointed === p.person_key} folded={folded} name={name} selfLabel={selfLabel} act={peerAct} />
                       );
                     })}
                   </Table.Tbody>
                 </Table>
+                </div>
                 {peerQuery && filteredPeers.length === 0 && (
                   <Text size="sm" c="dimmed" mt="sm">No one with this title matches “{peerFilter.trim()}”.</Text>
                 )}
-                {/* The table's foot: how much of the list is showing, and past a hundred, its pages. */}
-                <Group justify="flex-end" mt="sm" gap="xs" className="peer-foot">
-                  {!windowed && peerPaged.pages > 1 && (
-                    <ShowAll shown={peerPaged.shown.length} total={filteredPeers.length} onShowAll={() => {}}
-                      pager={{ page: peerPg, pages: peerPaged.pages, from: peerPaged.from, setPage: setPeerPg }} />
-                  )}
-                  {!pileShown && sortedCohort.length > 2 * AROUND + 1 && (
-                    <Group gap={6} wrap="nowrap">
-                      <Text size="xs" c="dimmed">
-                        {peerQuery
-                          ? `Showing ${num(filteredPeers.length)} of ${num(sortedCohort.length)} matching`
-                          : windowed
-                            ? `Showing ${num(visiblePeers.length)} of ${num(sortedCohort.length)} around ${selfLabel}`
-                            : `Showing all ${num(sortedCohort.length)}`}
-                      </Text>
-                      {!peerQuery && (
-                        <Button variant="subtle" size="compact-xs" className="peer-show-all" onClick={() => setShowAllPeers((v) => !v)}>
-                          {windowed ? 'Show all' : `Show the ${2 * AROUND + 1} around ${selfLabel}`}
-                        </Button>
-                      )}
-                    </Group>
-                  )}
-                </Group>
+                {/* The table's foot, while a filter is on: how many of the people match it. */}
+                {peerQuery && filteredPeers.length > 0 && (
+                  <Group justify="flex-end" mt="sm" gap="xs" className="peer-foot">
+                    <Text size="xs" c="dimmed">Showing {num(filteredPeers.length)} of {num(sortedCohort.length)} matching</Text>
+                  </Group>
+                )}
               </Card>
             )}
           </Stack>

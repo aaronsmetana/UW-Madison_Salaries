@@ -3,7 +3,9 @@ import { test, expect, type Page } from '@playwright/test';
 /**
  * One vertical scroll per page (G11): a list shows its first rows and the rest on "Show all", rather than
  * keeping a scroll box of its own inside the page, where the rows past its foot were a scroll inside a scroll
- * away. The first 25 (a hundred ran the Titles page to 9,000px). The raise case's setup, kept beside the brief as it scrolls, is the one exception, and says so.
+ * away. The first 25 (a hundred ran the Titles page to 9,000px). Two exceptions say so (`data-own-scroll`): the raise
+ * case's setup, kept beside the brief as it scrolls, and a person's "Others with this title", everyone in a box that
+ * opens on the person (the user's call, 2026-12-15).
  */
 
 /** Every element inside the page that scrolls up and down on its own. */
@@ -17,6 +19,7 @@ for (const [name, path, ready] of [
   ['Divisions: top earners', './divisions?tab=earners', 'table tbody tr'],
   ['Divisions: titles', './divisions?tab=titles', 'table tbody tr'],
   ['Titles', './titles?code=FA020', '.peer-row'],
+  ['a person', `./person/${encodeURIComponent('aaronsmetana|2014-10-15')}`, '.peer-table-card tr.row-this'],
   ['a division', `./school/${encodeURIComponent('School of Education')}?tab=departments`, 'table tbody tr >> visible=true'],
   ['Raises', './raises', '.raise-above-table tbody tr'],
   ['Screening', `./screening?sch=${encodeURIComponent('School of Medicine and Public Health')}&run=1`, 'table tbody tr'],
